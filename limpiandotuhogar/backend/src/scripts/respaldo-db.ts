@@ -1,12 +1,4 @@
-/**
- * Respaldo lógico de la BD (SOLO LECTURA): `npm run db:respaldo`
- *
- * Genera en backups/<fecha>/ (carpeta ignorada por git):
- *   - restore.sql   → CREATE TABLE (SHOW CREATE TABLE) + INSERT de todas las filas.
- *                     Para restaurar en una BD VACÍA (nunca hace DROP).
- *   - resumen.json  → filas y huella de datos por tabla, motor y SHA-256 de restore.sql.
- * ⚠ El archivo contiene datos personales y hashes de contraseñas: no compartirlo.
- */
+
 import { mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 

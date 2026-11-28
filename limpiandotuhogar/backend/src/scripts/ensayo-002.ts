@@ -1,21 +1,4 @@
-/**
- * Ensayo COMPLETO del SQL 002 en una BD de ensayo: `npm run db:ensayo-002`
- * (o con ENSAYO_DATABASE_NAME=<bd existente y vacía>, p. ej. queLimpiamos_proyecto)
- *
- * Producción (DATABASE_NAME) solo se LEE. Todo lo que escribe ocurre en una BD nueva
- * `queLimpiamos_ensayo_<AAAAMMDDhhmmss>` que se borra al final (salvo `--conservar`).
- *
- *  1. Respaldo de producción (restore.sql + huellas) en backups/<fecha>-ensayo/
- *  2. Crear la BD temporal y RESTAURAR el respaldo en ella
- *  3. Comparar estructura y datos: temporal == producción
- *  4. Verificación previa en la temporal (0/N)
- *  5. Aplicar el SQL 002 en la temporal y verificar (N/N)
- *  6. Introspección (prisma db pull --print) vs schema Prisma previsto
- *  7. Pruebas con el cliente Prisma previsto (restricciones, concurrencia, updated_at…)
- *  8. Limpiar datos de prueba, aplicar el ROLLBACK y comparar de nuevo con producción
- *  9. Borrar la BD temporal
- * Reporte: backups/<fecha>-ensayo/reporte.json (sin secretos).
- */
+
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";

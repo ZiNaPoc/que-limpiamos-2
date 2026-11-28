@@ -4,26 +4,23 @@ import bcrypt from "bcryptjs";
 
 import { authConfig } from "../../config/auth";
 
-/**
- * Contraseñas con bcrypt (librería bcryptjs, JS puro: no necesita compilación nativa en
- * Render, decisión D8). Es compatible con los hashes $2a$/$2b$ que generó la librería nativa.
- */
-
 export const PASSWORD_MIN_CARACTERES = 8;
-/** bcrypt solo usa los primeros 72 bytes: se rechaza lo que pase de ahí en vez de truncar. */
+//SOLO USA LOS PRIMEROS 72 BYTES, LO DEMAS SE TRUNCA PARA QUE NO SEAN TAN LARGAS
 export const PASSWORD_MAX_BYTES = 72;
 
+//CONVIERTE EL TEXTO CRUDO EN HASH
 export function hashPassword(password: string): Promise<string> {
   return bcrypt.hash(password, authConfig.rondasBcrypt);
 }
 
 let hashFicticio: Promise<string> | undefined;
 
-/**
- * Compara la contraseña con el hash. Si la cuenta no existe o no tiene contraseña, compara
- * igual contra un hash ficticio: así tarda lo mismo y no revela qué cuentas existen.
- */
-export async function verificarPassword(password: string, hash: string | null | undefined): Promise<boolean> {
+//COMPARA LA CONTRASENA CON SU HASH SI LA CUENTA NO EXISTE UTILIZA UN HASH FICTICIO
+//ESTO PARA REDUCIR LA DIFERENCIA EN TIEMPOS DE CARGA CON CUENTAS EXISTENTES Y FALSAS
+export async function verificarPassword(
+  password: string,
+  hash: string | null | undefined,
+): Promise<boolean> {
   if (!hash) {
     hashFicticio ??= bcrypt.hash("cuenta-inexistente", authConfig.rondasBcrypt);
     await bcrypt.compare(password, await hashFicticio);
@@ -36,10 +33,7 @@ export async function verificarPassword(password: string, hash: string | null | 
   }
 }
 
-/**
- * Huella corta del hash guardado. Va dentro del token: al cambiar la contraseña cambia la
- * huella y todos los tokens anteriores dejan de valer (sin tabla de sesiones).
- */
+//CREA UNA VERSION CORTA DEL HASH PERMITE DETECTAR CAMBIOS EN LA CONTRASENA Y RECHAZAR TOKENS ANTERIORES
 export function versionDePassword(hash: string): string {
   return createHash("sha256").update(hash).digest("base64url").slice(0, 16);
 }
