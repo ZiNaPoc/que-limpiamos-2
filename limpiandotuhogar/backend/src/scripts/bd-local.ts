@@ -1,14 +1,4 @@
-/**
- * BD LOCAL (TiDB en Docker) — doc 22.
- *   npm run bd:local -- iniciar             crea/arranca el contenedor quelimpiamos-tidb (127.0.0.1:4000)
- *   npm run bd:local -- preparar [--recrear] crea quelimpiamos_dev con 000 + 002 + 003 v2 + 004
- *   npm run bd:local -- estado               versión, BD locales y tablas
- *   npm run bd:local -- respaldar            respaldo lógico de quelimpiamos_dev en backups/ (ignorado por git)
- *   npm run bd:local -- migrar               aplica a quelimpiamos_dev (CON datos) las migraciones pendientes
- *                                            (hoy: 004), con respaldo previo y comprobación de que los datos
- *                                            existentes no cambian
- * Nunca se conecta al clúster remoto.
- */
+
 import "./lib/entorno-bd-local";
 
 import { execFileSync } from "node:child_process";

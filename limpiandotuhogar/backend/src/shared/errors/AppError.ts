@@ -1,4 +1,4 @@
-/** Error de negocio con status HTTP. Su `message` se muestra al usuario. */
+//ERROR DE NEGOCIO, SE DEFINE QUE DEVOLVER 
 export class AppError extends Error {
   constructor(
     public status: number,

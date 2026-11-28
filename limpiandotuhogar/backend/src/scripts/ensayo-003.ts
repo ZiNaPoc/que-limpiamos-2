@@ -1,19 +1,4 @@
-/**
- * Ensayo COMPLETO del SQL 003 (sobre el 002 v10) en una BD de ensayo existente y vacía:
- *   ENSAYO_DATABASE_NAME=queLimpiamos_proyecto npm run db:ensayo-003
- *
- * Producción solo se LEE. Pasos:
- *  1. Respaldo de producción → 2. restaurarlo en la BD de ensayo → 3. comparar
- *  4. Aplicar el 002 (84/84)
- *  5. Datos "heredados" (como si el 002 ya se hubiera usado): notificaciones y un movimiento.
- *     Las guardas del 003 deben detenerlo si hay resoluciones o AJUSTE previos.
- *  6. Aplicar el 003 → 14/14, sin perder datos (las notificaciones reciben 'LEGADO:<id>')
- *  7. Introspección == schema previsto 003
- *  8. Pruebas con el cliente Prisma previsto (D60, D61, D62)
- *  9. Rollback del 003 → idéntico al estado del paso 5; rollback del 002 → idéntico a producción
- * 10. Vaciar la BD de ensayo y comprobar que producción no cambió
- * Reporte: backups/<fecha>-ensayo-003/reporte.json (sin secretos).
- */
+
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
