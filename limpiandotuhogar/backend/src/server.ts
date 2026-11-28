@@ -7,10 +7,10 @@ const server = app.listen(env.port, () => {
   console.log(`Servidor escuchando en el puerto ${env.port} (${env.nodeEnv})`);
 });
 
-// Tarea periódica del ciclo de solicitudes (doc 25 v2): vencimientos y confirmación D54, cada minuto.
+
 const detenerTarea = iniciarTareaCiclo();
 
-// Render envía SIGTERM en cada redeploy: cerrar HTTP y la conexión a la BD.
+//SE USA PARA CERRAR EL SERVIDOR Y LA CONEXION A LA BD
 function cerrar(senal: string) {
   console.log(`${senal} recibido, cerrando servidor...`);
   detenerTarea();
@@ -18,7 +18,7 @@ function cerrar(senal: string) {
     await prisma.$disconnect().catch(() => undefined);
     process.exit(0);
   });
-  // Si algo se queda colgado, forzar la salida.
+  //SALIR DE FORMA FORZOSA SI SE TRABA
   setTimeout(() => process.exit(1), 10_000).unref();
 }
 
