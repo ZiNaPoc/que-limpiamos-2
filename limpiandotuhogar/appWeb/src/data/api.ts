@@ -1,9 +1,7 @@
 import type { Sesion } from "./tipos";
 
-// URL del backend. Se configura con VITE_API_URL; en desarrollo, el backend local.
-// Debe ser solo el origen (sin "/api" ni barra final): las rutas ya empiezan con "/api/...".
-// Se quitan las barras finales para que "http://host/" no genere "http://host//api/...".
-export const API_URL: string = (import.meta.env.VITE_API_URL ?? "http://localhost:3000").replace(/\/+$/, "");
+
+export const API_URL: string = (import.meta.env.VITE_API_URL);
 
 // Error de una petición al backend: lleva el mensaje para mostrar, el status y el código.
 export class ErrorDeApi extends Error {
