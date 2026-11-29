@@ -1,4 +1,3 @@
-
 import { mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
@@ -6,20 +5,32 @@ import { prisma } from "../config/prisma";
 import type { Consulta, Fila } from "./lib/db-directa";
 import { generarRespaldo, huellasDeDatos } from "./lib/respaldo";
 
-const q: Consulta = <T extends Fila = Fila>(sql: string, params: unknown[] = []) =>
-  prisma.$queryRawUnsafe<T[]>(sql, ...params);
+const q: Consulta = <T extends Fila = Fila>(
+  sql: string,
+  params: unknown[] = [],
+) => prisma.$queryRawUnsafe<T[]>(sql, ...params);
 
 async function main() {
   const respaldo = await generarRespaldo(q);
   const huellas = await huellasDeDatos(q);
 
-  const carpeta = path.resolve(process.cwd(), "backups", new Date().toISOString().replace(/[:.]/g, "-"));
+  const carpeta = path.resolve(
+    process.cwd(),
+    "backups",
+    new Date().toISOString().replace(/[:.]/g, "-"),
+  );
   mkdirSync(carpeta, { recursive: true });
   writeFileSync(path.join(carpeta, "restore.sql"), respaldo.contenido, "utf8");
   writeFileSync(
     path.join(carpeta, "resumen.json"),
     JSON.stringify(
-      { fecha: new Date().toISOString(), bd: respaldo.bd, motor: respaldo.motor, tablas: huellas, sha256: respaldo.sha256 },
+      {
+        fecha: new Date().toISOString(),
+        bd: respaldo.bd,
+        motor: respaldo.motor,
+        tablas: huellas,
+        sha256: respaldo.sha256,
+      },
       null,
       2,
     ),
