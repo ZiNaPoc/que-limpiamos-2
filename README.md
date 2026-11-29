@@ -76,7 +76,7 @@ Cuando una solicitud cumple con las condiciones necesarias y el administrador cu
 - Martin Dzib Angie Melina
 - Miranda Manuel Itzel Nicte-Ha
 - Sanchez Mena Leonardo
-- Santos Chay Brendita Naomy
+- Santos Chay Brenda Naomy
 
 ## Aportaciones de los integrantes 
 ### Martin Dzib
