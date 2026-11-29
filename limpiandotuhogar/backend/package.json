@@ -15,22 +15,8 @@
     "prisma:generate": "prisma generate",
     "db:probar": "tsx src/scripts/probar-db.ts",
     "db:respaldo": "tsx src/scripts/respaldo-db.ts",
-    "db:verificar-002": "tsx src/scripts/verificar-002.ts",
-    "db:ensayo-002": "tsx src/scripts/ensayo-002.ts",
     "test": "tsx --test --test-concurrency=1 \"test/**/*.test.ts\"",
-    "db:verificar-003": "tsx src/scripts/verificar-003.ts",
-    "db:ensayo-003": "tsx src/scripts/ensayo-003.ts",
-    "demo:local": "tsx src/scripts/demo-local.ts",
-    "demo:limpiar": "tsx src/scripts/demo-local.ts --limpiar",
-    "bd:local": "tsx src/scripts/bd-local.ts",
-    "prisma:local": "tsx src/scripts/prisma-local.ts",
-    "permisos:asignar-propietario": "tsx src/scripts/asignar-propietario.ts",
-    "servidor:local": "tsx src/scripts/servidor-local.ts",
-    "datos:local": "tsx src/scripts/datos-prueba-local.ts",
-    "solicitudes:local": "tsx src/scripts/solicitudes-prueba-local.ts",
-    "bd:ensayo-004": "tsx src/scripts/ensayo-004.ts",
-    "nube:demo": "tsx src/scripts/nube-demo.ts --nube",
-    "datos:nube": "tsx src/scripts/datos-prueba-local.ts --nube"
+    "permisos:asignar-propietario": "tsx src/scripts/asignar-propietario.ts"
   },
   "license": "ISC",
   "dependencies": {
