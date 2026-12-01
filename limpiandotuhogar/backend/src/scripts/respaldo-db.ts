@@ -5,20 +5,25 @@ import { prisma } from "../config/prisma";
 import type { Consulta, Fila } from "./lib/db-directa";
 import { generarRespaldo, huellasDeDatos } from "./lib/respaldo";
 
+//ADAPTADOR PARA EJECUTAR CONSULTAS SQL DIRECTAMENTE MEDIANTE PRISMA
 const q: Consulta = <T extends Fila = Fila>(
   sql: string,
   params: unknown[] = [],
 ) => prisma.$queryRawUnsafe<T[]>(sql, ...params);
 
 async function main() {
+  //GENERA EL ARCHIVO SQL CON LOS DATOS DE LA DB
   const respaldo = await generarRespaldo(q);
   const huellas = await huellasDeDatos(q);
 
+  //CREA UNA CARPETA DE RESPALDO IDENTIFICADA POR LA FECHA Y HORA
   const carpeta = path.resolve(
     process.cwd(),
     "backups",
     new Date().toISOString().replace(/[:.]/g, "-"),
   );
+
+  //CREA Y GUARDA EL SQL PARA RESTAURAR LA BASE DE DATOS
   mkdirSync(carpeta, { recursive: true });
   writeFileSync(path.join(carpeta, "restore.sql"), respaldo.contenido, "utf8");
   writeFileSync(
