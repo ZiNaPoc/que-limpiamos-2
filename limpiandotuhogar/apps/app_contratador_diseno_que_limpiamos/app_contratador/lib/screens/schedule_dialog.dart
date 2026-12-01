@@ -71,6 +71,7 @@ class _ScheduleDialogState extends State<ScheduleDialog> {
       context: context,
       initialTime: time ?? const TimeOfDay(hour: 9, minute: 0),
       helpText: 'Horario de tu limpieza',
+      initialEntryMode: TimePickerEntryMode.inputOnly,
     );
     if (picked != null && mounted) {
       setState(() {
