@@ -17,20 +17,6 @@ import { enteroDeQuery, idDeRuta } from "../../../shared/http/parametros";
 import { leerCuerpo } from "../../../shared/validation/campos";
 import { clienteActual, requireCliente } from "../auth/guard";
 
-/**
- * Solicitudes — audiencia CLIENTE (Fase 3b, doc 23; ciclo sin dinero, doc 25 v2).
- *   GET  /api/cliente/catalogo                         servicios, áreas y extras activos
- *   POST /api/cliente/cotizaciones                     precio y duración del servidor (no crea nada)
- *   GET  /api/cliente/trabajadores?servicioId=&fecha=  selección manual (con fecha: sin traslapes)
- *   POST /api/cliente/solicitudes                      crear (INE verificada; invitación o bolsa)
- *   GET  /api/cliente/solicitudes                      sus solicitudes (historial + estado del ciclo)
- *   GET  /api/cliente/solicitudes/:id                  detalle con las acciones permitidas
- *   POST /api/cliente/solicitudes/:id/bolsa            tras un rechazo: enviar a la bolsa
- *   POST /api/cliente/solicitudes/:id/invitaciones     tras un rechazo: invitar a otro { trabajadorId }
- *   POST /api/cliente/solicitudes/:id/cancelar         sin cargo { motivo? }
- *   POST /api/cliente/solicitudes/:id/confirmar        confirmar que se realizó
- *   GET  /api/cliente/solicitudes/:id/evidencias/:evidenciaId   URL temporal de una foto de «terminado»
- */
 export const clienteSolicitudesRouter = Router();
 const protegido = [requireCliente];
 
