@@ -4,14 +4,12 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 
-/// Error legible para mostrar en pantalla (NoticeBox, toast, etc.).
+//PARA PODER MANDAR MENSAJES DE ERROR
 class ApiException implements Exception {
   ApiException(this.message, {this.statusCode, this.codigo});
 
   final String message;
   final int? statusCode;
-
-  /// Código del backend (p. ej. CREDENCIALES_INVALIDAS, DEMASIADOS_INTENTOS).
   final String? codigo;
 
   @override
@@ -21,9 +19,6 @@ class ApiException implements Exception {
 class ApiClient {
   ApiClient._();
 
-  /// Android emulador: 10.0.2.2 · iOS simulador: localhost · celular real: IP de tu PC.
-  /// Se puede cambiar sin tocar código:
-  ///   flutter run --dart-define=API_URL=http://192.168.1.50:3000
   static const String baseUrl = String.fromEnvironment(
     'API_URL',
     defaultValue: 'https://que-limpiamos-api.onrender.com',
@@ -31,21 +26,19 @@ class ApiClient {
 
   static const Duration _timeout = Duration(seconds: 12);
 
-  /// Registro de peticiones solo en modo depuración (nunca en la app publicada).
+//SOLO SIRVE PARA EL MODO DEPURACION
   static const bool _debug = kDebugMode;
 
-  /// Token de la sesión (lo pone Session). Se envía como `Authorization: Bearer`.
+//TOKEN DE LA SESION
   static String? token;
 
-  /// Se llama cuando una petición CON token responde 401: la sesión venció o
-  /// la contraseña cambió. La app borra la sesión y vuelve a la bienvenida.
+//RESPUESTA 401 O SE CAMBIO LA PASSWORD DE LA CUENTA
   static void Function()? onSesionVencida;
 
+//DEFINE LOS METODOS DE USER
   static Future<dynamic> get(String path) => _request('GET', path);
-
   static Future<dynamic> post(String path, [Map<String, dynamic>? body]) =>
       _request('POST', path, body: body);
-
   static Future<dynamic> patch(String path, Map<String, dynamic> body) =>
       _request('PATCH', path, body: body);
 
@@ -53,11 +46,14 @@ class ApiClient {
     if (_debug) debugPrint(msg);
   }
 
+//CREADOR DE LAS RUTAS NECESARIAS PARA EL USUARIO
   static Future<dynamic> _request(
     String method,
     String path, {
     Map<String, dynamic>? body,
   }) async {
+
+//COMBINA EL LINK DE RENDER CON EL PATH CUSTOM 
     final uri = Uri.parse('$baseUrl$path');
     final conToken = token != null;
     final headers = {
@@ -65,70 +61,76 @@ class ApiClient {
       if (conToken) 'Authorization': 'Bearer $token',
     };
 
+//CACHAR ERRORES
     _log('[api] → $method $uri ${body == null ? '' : _redact(body)}');
 
     try {
+//INTENTA UTILIZAR LA RUTA DEL USER
       final response = await (switch (method) {
-        'POST' => http.post(uri, headers: headers, body: jsonEncode(body ?? {})),
+        'POST' =>
+          http.post(uri, headers: headers, body: jsonEncode(body ?? {})),
         'PATCH' => http.patch(uri, headers: headers, body: jsonEncode(body)),
         _ => http.get(uri, headers: headers),
       })
           .timeout(_timeout);
 
-      _log('[api] ← ${response.statusCode} $method $path ${_short(_sinToken(response.body))}');
+      _log(
+          '[api] ← ${response.statusCode} $method $path ${_short(_sinToken(response.body))}');
 
+//VERIFICA QUE NO VAYA A LLEGAR VACIO
       final decoded = response.body.isEmpty ? null : jsonDecode(response.body);
 
       if (response.statusCode >= 200 && response.statusCode < 300) {
         return decoded;
       }
 
-      // El backend responde { mensaje, codigo }.
+//RESPONDE EL MENSAJE MAS EL CODIGO
       final message = decoded is Map
           ? (decoded['mensaje'] ?? decoded['error'] ?? decoded['message'])
               ?.toString()
           : null;
       final codigo = decoded is Map ? decoded['codigo']?.toString() : null;
 
+//VERIFICA SI LA SESION ES VALIDA
       if (response.statusCode == 401 && conToken) {
         onSesionVencida?.call();
       }
+
+//MENSAJE LEGIBLE DE ERROR
       throw ApiException(
         message ?? 'Error del servidor (${response.statusCode}).',
         statusCode: response.statusCode,
         codigo: codigo,
       );
     } on TimeoutException {
+//ERROR DE TIMEOUT
       _log('[api] TIMEOUT $method $uri');
       throw ApiException('El servidor tardó demasiado en responder.');
     } on http.ClientException catch (e) {
       _log('[api] ClientException $method $uri: $e');
+//ERROR DE CONEXION
       throw ApiException('No se pudo conectar con el servidor.');
     } on FormatException catch (e) {
-      // Pasa, por ejemplo, cuando el backend devuelve HTML en lugar de JSON.
       _log('[api] FormatException $method $uri: $e');
+//RESPUESTA INVALIDA DEL SERVIDOR
       throw ApiException('Respuesta inválida del servidor.');
     }
   }
 
-  /// Oculta contraseñas en los logs.
+//OCULTA LA PASSWORD DE LOS LOGS
   static Map<String, dynamic> _redact(Map<String, dynamic> body) => {
         for (final e in body.entries)
           e.key: e.key.toLowerCase().contains('password') ? '***' : e.value,
       };
 
-  /// Oculta el token en los logs de las respuestas.
+//OCULTA EL TOKEN TOO
   static String _sinToken(String s) =>
       s.replaceAll(RegExp(r'"token"\s*:\s*"[^"]*"'), '"token":"***"');
 
-  /// Recorta respuestas largas para no llenar la consola.
+//RECORTA LAS RESPUESTAS PARA NO SATURAR LA CONSOLA
   static String _short(String s) =>
       s.length > 400 ? '${s.substring(0, 400)}…' : s;
 }
-
-// ════════════════════════════════════════════════════════════════════
-// Auth — /api/trabajador/auth (contrato en docs/backend/06_CONTRATOS_API.md)
-// ════════════════════════════════════════════════════════════════════
 
 class ApiUser {
   const ApiUser({
@@ -143,7 +145,7 @@ class ApiUser {
   final int id;
   final String nombre;
   final String correo;
-  final String rol; // 'TRABAJADOR'
+  final String rol; 
   final String? telefono;
   final String? direccion;
 
@@ -157,12 +159,13 @@ class ApiUser {
       );
 }
 
-/// Resultado de iniciar sesión o registrarse: el token y la cuenta.
+//CREA LOS IDENTIFICADORES DE SESION
 typedef SesionIniciada = ({String token, ApiUser usuario});
 
 class AuthApi {
   AuthApi._();
 
+//OPERACIONES DE AUTENTICACION DEL CLIENTE
   static const _base = '/api/trabajador/auth';
 
   static SesionIniciada _sesion(dynamic data) => (
@@ -170,14 +173,17 @@ class AuthApi {
         usuario: ApiUser.fromJson(data['trabajador'] as Map<String, dynamic>),
       );
 
-  /// [identificador]: correo o teléfono de 10 dígitos.
   static Future<SesionIniciada> login({
     required String identificador,
     required String password,
   }) async {
+//DETERMINA SI ES CORREO O NUMERO EL METODO DE INICIO, ESTO VERIFICANDO SI ES NUMEROS O TEXTO
+//NORMALIZA EL NUMERO BTW
     final limpio = identificador.trim();
     final soloDigitos = limpio.replaceAll(RegExp(r'[\s\-()]'), '');
     final esTelefono = RegExp(r'^(\+52)?\d{10}$').hasMatch(soloDigitos);
+//SI ES TELEFONO MANDA ESO AL SERVER, SI ES CORREO SE MANDA CORREO
+//ESPECIFICA QUE SE ESTA MANDANDO PUES
     final data = await ApiClient.post('$_base/login', {
       if (esTelefono) 'telefono': soloDigitos else 'correo': limpio,
       'password': password,
@@ -202,7 +208,7 @@ class AuthApi {
     return _sesion(data);
   }
 
-  /// Cuenta de la sesión actual (para restaurarla al abrir la app).
+//CREA EL ENDPOINT DEL CLIENTE DONDE ESTA TODA SU DATA PARA RAPIDO ACCESO A LA MISMA
   static Future<ApiUser> me() async {
     final data = await ApiClient.get('$_base/me');
     return ApiUser.fromJson(data['trabajador'] as Map<String, dynamic>);
