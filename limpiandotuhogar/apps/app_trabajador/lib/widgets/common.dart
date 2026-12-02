@@ -13,7 +13,7 @@ class AppCard extends StatefulWidget {
     super.key,
     required this.child,
     this.onTap,
-    this.padding = const EdgeInsets.all(18),
+    this.padding = const EdgeInsets.all(20),
     this.color = AppColors.surface,
     this.radius = AppRadius.lg,
     this.shadow = true,
@@ -138,7 +138,7 @@ class SectionTitle extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.only(top: 8, bottom: 10),
+      padding: const EdgeInsets.only(top: 14, bottom: 12),
       child: Row(
         children: [
           Expanded(child: Text(text, style: AppText.heading)),

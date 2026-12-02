@@ -59,7 +59,7 @@ class ScreenHeader extends StatelessWidget {
               ],
             ),
           ),
-          const SizedBox(height: 10),
+          const SizedBox(height: 14),
           if (eyebrow != null)
             Text(eyebrow!,
                 textAlign: textAlign,
@@ -70,7 +70,7 @@ class ScreenHeader extends StatelessWidget {
             style: titleStyle ?? AppText.display,
           ),
           if (subtitle != null) ...[
-            const SizedBox(height: 4),
+            const SizedBox(height: 6),
             Text(subtitle!,
                 textAlign: textAlign, style: subtitleStyle ?? AppText.body),
           ],

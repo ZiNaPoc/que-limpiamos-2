@@ -42,13 +42,13 @@ class _HistoryScreenState extends State<HistoryScreen> {
     final past = done.length > 1 ? done.sublist(1) : <ServiceRequest>[];
 
     return ListView(
-      padding: EdgeInsets.fromLTRB(pad, 0, pad, 28),
+      padding: EdgeInsets.fromLTRB(pad, 0, pad, 32),
       children: [
         ScreenHeader(
           title: 'Historial',
           onBack: () => MainShell.of(context)?.goTo(MainShellState.tabHome),
         ),
-        const SizedBox(height: 12),
+        const SizedBox(height: 16),
         AppCard(
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
           onTap: () => AppRoutes.push(context, const MisServiciosScreen()),
@@ -85,7 +85,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
                     AppRoutes.push(context, const MisReportesScreen())),
           ],
         ),
-        const SizedBox(height: 12),
+        const SizedBox(height: 16),
         AppCard(
           color: AppColors.ice,
           shadow: false,
@@ -108,7 +108,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
             ],
           ),
         ),
-        const SizedBox(height: 14),
+        const SizedBox(height: 16),
         ChoiceChips<_HistoryTab>(
           options: _HistoryTab.values,
           selected: _tab,
@@ -118,7 +118,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
               t == _HistoryTab.realizados ? done.length : closed.length,
           onSelected: (t) => setState(() => _tab = t),
         ),
-        const SizedBox(height: 16),
+        const SizedBox(height: 20),
         AnimatedSwitcher(
           duration: AppDurations.medium,
           child: _tab == _HistoryTab.realizados

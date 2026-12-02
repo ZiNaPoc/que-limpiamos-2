@@ -33,7 +33,7 @@ class HomeScreen extends StatelessWidget {
     return WaveBackground(
       headerHeight: 330,
       child: ListView(
-        padding: EdgeInsets.fromLTRB(pad, 0, pad, 28),
+        padding: EdgeInsets.fromLTRB(pad, 0, pad, 32),
         children: [
           ScreenHeader(
             eyebrow: 'Hola, ${state.profile.firstName}',
@@ -48,10 +48,10 @@ class HomeScreen extends StatelessWidget {
               ),
             ],
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: 20),
           FadeSlideIn(child: _NewRequestsCard(state: state)),
           if (state.needsAction.isNotEmpty) ...[
-            const SizedBox(height: 12),
+            const SizedBox(height: 16),
             FadeSlideIn(
               delay: FadeSlideIn.stagger(1),
               child: _ActionBanner(
@@ -61,7 +61,7 @@ class HomeScreen extends StatelessWidget {
               ),
             ),
           ],
-          const SizedBox(height: 14),
+          const SizedBox(height: 16),
           FadeSlideIn(
               delay: FadeSlideIn.stagger(2), child: _EarningsCard(state: state)),
           const SizedBox(height: 10),
@@ -74,7 +74,7 @@ class HomeScreen extends StatelessWidget {
             delay: FadeSlideIn.stagger(3),
             child: _NextServiceCard(request: state.nextService, state: state),
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 10),
           const SectionTitle('Esta semana'),
           FadeSlideIn(
             delay: FadeSlideIn.stagger(4),
@@ -113,7 +113,7 @@ class HomeScreen extends StatelessWidget {
               ],
             ),
           ),
-          const SizedBox(height: 18),
+          const SizedBox(height: 10),
           const SectionTitle('Accesos rápidos'),
           FadeSlideIn(
             delay: FadeSlideIn.stagger(5),
@@ -171,7 +171,7 @@ class _NewRequestsCard extends StatelessWidget {
     }
 
     return Container(
-      padding: const EdgeInsets.fromLTRB(20, 18, 20, 18),
+      padding: const EdgeInsets.fromLTRB(22, 20, 22, 20),
       decoration: BoxDecoration(
         gradient: const LinearGradient(
           colors: [AppColors.primaryStrong, AppColors.inkSoft],
