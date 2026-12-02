@@ -129,14 +129,14 @@ class _AgendaScreenState extends State<AgendaScreen> {
 
     var index = 0;
     return ListView(
-      padding: EdgeInsets.fromLTRB(pad, 0, pad, 28),
+      padding: EdgeInsets.fromLTRB(pad, 0, pad, 32),
       children: [
         ScreenHeader(
           title: 'Agenda',
           center: true,
           onBack: () => MainShell.of(context)?.goTo(MainShellState.tabHome),
         ),
-        const SizedBox(height: 14),
+        const SizedBox(height: 16),
         Container(
           height: 52,
           padding: const EdgeInsets.only(left: 14, right: 6),
@@ -193,7 +193,7 @@ class _AgendaScreenState extends State<AgendaScreen> {
             ],
           ),
         ),
-        const SizedBox(height: 14),
+        const SizedBox(height: 16),
         _DayStrip(
           now: now,
           selected: _day,
