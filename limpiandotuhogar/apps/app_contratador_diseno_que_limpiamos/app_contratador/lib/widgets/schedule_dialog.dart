@@ -3,13 +3,13 @@ import 'package:flutter/material.dart';
 import '../navigation/app_routes.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_theme.dart';
-import '../widgets/buttons.dart';
-import '../widgets/common.dart';
-import '../widgets/flow_widgets.dart';
-import 'collaborators_screen.dart';
-import 'cotizacion_screen.dart';
-import 'service_request_data.dart';
-import '../widgets/calendar_dialog.dart';
+import 'buttons.dart';
+import 'common.dart';
+import 'flow_widgets.dart';
+import '../screens/collaborators_screen.dart';
+import '../screens/cotizacion_screen.dart';
+import '../screens/service_request_data.dart';
+import 'calendar_dialog.dart';
 
 /// Tarjeta modal: horario/fecha y, después, cómo elegir colaborador.
 /// Se muestra con `showAppDialog`.
@@ -223,7 +223,7 @@ class _ScheduleDialogState extends State<ScheduleDialog> {
                     : const SizedBox(width: double.infinity),
           ),
 
-          // ── ELECCIÓN DE COLABORADOR (aparece tras el Ok) ──
+          // Eleccion de colaborador
           AnimatedSize(
             duration: AppDurations.slow,
             curve: Curves.easeOutCubic,
