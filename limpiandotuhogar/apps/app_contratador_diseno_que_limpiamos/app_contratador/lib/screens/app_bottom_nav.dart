@@ -8,10 +8,7 @@ import 'home_screen.dart';
 import 'profile_screen.dart';
 import 'services_screen.dart';
 
-/// Barra de navegación flotante con indicador en forma de gota
-/// (diseño de ¿Qué limpiamos?).
-///
-/// Úsala como `bottomNavigationBar` de un `Scaffold` con `extendBody: true`.
+//PARA DAR FEEDBACK DE QUE ESTA SELECCIONADA UNA OPCION
 class AppBottomNav extends StatelessWidget {
   const AppBottomNav({
     super.key,
@@ -30,8 +27,7 @@ class AppBottomNav extends StatelessWidget {
     _NavEntry('Perfil', Icons.person_outline_rounded, Icons.person_rounded),
   ];
 
-  /// Espacio que conviene dejar al final de las listas para que la barra
-  /// flotante no tape el contenido.
+  //HACE QUE CUANDO HAGAS SCROLL HASTA EL FINAL OBLIGUE AL ULTIMO ELEMENTO A VERSE SOBRE EL NAVBAR
   static double reservedHeight(BuildContext context) {
     final bottom = MediaQuery.paddingOf(context).bottom;
     return 68 + (bottom > 0 ? bottom : 12) + 16;
@@ -56,7 +52,7 @@ class AppBottomNav extends StatelessWidget {
     }
   }
 
-  // Cambia de pestaña quitando todo lo anterior, así Welcome ya no queda debajo
+  //CAMBIAR DE PESTANA BORRANDO LO ANTERIOR
   void _ir(BuildContext context, Widget pantalla) {
     Navigator.of(context).pushAndRemoveUntil(
       PageRouteBuilder(

@@ -6,7 +6,7 @@ import '../navigation/app_routes.dart';
 import '../services/api_client.dart'; // ApiException
 import '../services/haptics.dart';
 import '../services/session.dart'; // Session
-import '../services/solicitud_api.dart';
+import '../services/ciclo_api.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_theme.dart';
 import '../widgets/app_modals.dart';
@@ -151,7 +151,7 @@ class _PagoScreenState extends State<PagoScreen> {
         await Future<void>.delayed(const Duration(milliseconds: 1200));
       }
       // Guarda el inmueble y la solicitud en la base de datos.
-      await SolicitudApi.crear(request);
+      await CicloApi.crear(request);
       if (!mounted) return;
       Haptics.success(context);
       setState(() => _enviando = false);

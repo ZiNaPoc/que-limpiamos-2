@@ -7,8 +7,7 @@ import '../widgets/buttons.dart';
 import '../widgets/common.dart';
 import '../widgets/wave_background.dart';
 
-/// Estructura de Iniciar sesión / Crear cuenta: ondas, botón de regresar,
-/// logotipo, título y subtítulo.
+//ESTRUCTURA DEL INICIAR SESION O SIGN UP
 class AuthScaffold extends StatelessWidget {
   const AuthScaffold({
     super.key,
@@ -26,7 +25,7 @@ class AuthScaffold extends StatelessWidget {
   final Widget? footer;
   final double logoSize;
 
-  /// Alto de la onda superior como fracción de la pantalla.
+  //USA TAMANOS DE FRACCIONES DE PANTALLA
   final double headerFactor;
 
   @override
@@ -83,7 +82,7 @@ class AuthScaffold extends StatelessWidget {
   }
 }
 
-/// «¿No tienes cuenta? Crear cuenta».
+//QUE SI NO SE TIENE CUENTA SE MANDE A CREAR CUENTA
 class AuthFooterLink extends StatelessWidget {
   const AuthFooterLink({
     super.key,
@@ -109,7 +108,7 @@ class AuthFooterLink extends StatelessWidget {
   }
 }
 
-/// Mensaje de error bajo el formulario, con animación de aparición.
+//MENSAJE DE ERROR CON ANIMACION
 class AuthError extends StatelessWidget {
   const AuthError({super.key, required this.message});
 
@@ -130,7 +129,8 @@ class AuthError extends StatelessWidget {
   }
 }
 
-/// Recuadro para subir una foto (frente / reverso de la INE).
+//RECUADROS QUE 'PERMITEN' SUBIR CONTENIDO, FALTA AGREGARLO AL ONTAP XD
+//MERAMENTE DEMOSTRATIVO
 class UploadBox extends StatelessWidget {
   const UploadBox({super.key, required this.label, required this.onTap});
 
