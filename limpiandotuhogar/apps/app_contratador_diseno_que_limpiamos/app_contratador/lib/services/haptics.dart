@@ -1,7 +1,7 @@
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
-/// Retroalimentación táctil ligera en botones y acciones.
+
 class Haptics {
   Haptics._();
 

@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 
-/// Datos del inmueble que captura «Datos del inmueble»
-/// (se guardan en la tabla `galaxias` del backend).
+//REPRESENTARA LA DATA DE LA PROPIEDAD
 class PropertyData {
   const PropertyData({
     this.type = 'Casa',
@@ -12,14 +11,14 @@ class PropertyData {
     this.address = '',
   });
 
-  final String type; // 'Casa' | 'Oficina' | 'Departamento'
+  final String type;
   final int rooms;
   final int fullBaths;
   final int halfBaths;
   final int floors;
   final String address;
 
-  /// Valor que espera el backend: CASA | OFICINA | DEPARTAMENTO.
+//CONVIERTE EL TIPO DE INMUEBLE EN LOS QUE USA EL BACKEND
   String get apiType {
     switch (type) {
       case 'Oficina':
@@ -32,8 +31,7 @@ class PropertyData {
   }
 }
 
-/// Datos de la solicitud que se van juntando a lo largo del flujo:
-/// Servicios → Datos del inmueble → Áreas/extras → Horario → Colaborador → Cotización.
+//ALMACENA TODOS LOS DATOS DE LA SOLICITUD
 class ServiceRequestData {
   const ServiceRequestData({
     required this.serviceTitle,
@@ -55,17 +53,13 @@ class ServiceRequestData {
   final String notes;
   final int priceMin;
   final int priceMax;
-
-  /// Suma de los precios de los servicios extra elegidos.
   final int extrasTotal;
-
-  /// Datos del inmueble y dirección del servicio.
   final PropertyData property;
-
   final DateTime? date;
   final TimeOfDay? time;
-  final String? collaborator; // solo si lo eligió personalmente
+  final String? collaborator;
 
+//CREA UNA INSTANCIA Y LA RELLENA CON LOS DATOS RECIBIDOS
   ServiceRequestData copyWith({
     DateTime? date,
     TimeOfDay? time,
@@ -86,7 +80,7 @@ class ServiceRequestData {
     );
   }
 
-  /// Fecha y hora elegidas combinadas en un solo valor (hora local).
+//COMBINA FECHA Y HORA EN UN SOLO TIEMPO
   DateTime? get scheduledAt {
     final d = date;
     final t = time;
@@ -94,7 +88,7 @@ class ServiceRequestData {
     return DateTime(d.year, d.month, d.day, t.hour, t.minute);
   }
 
-  /// dd/mm/aa
+///GENERA LA REPRESENTACION DD/MM/YY
   String get dateText {
     final d = date;
     if (d == null) return '-';
@@ -104,7 +98,7 @@ class ServiceRequestData {
     return '$dd/$mm/$yy';
   }
 
-  /// 10:00 am
+//CONVIERTE LA FECHA AL FORMATO DE 12 HORAS AGREGA EL AM O PM
   String get timeText {
     final t = time;
     if (t == null) return '-';

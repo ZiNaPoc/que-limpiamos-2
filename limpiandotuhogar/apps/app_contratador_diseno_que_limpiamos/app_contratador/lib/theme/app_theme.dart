@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 
 import 'app_colors.dart';
 
-/// Medidas, radios, sombras, duraciones y estilos de texto centralizados.
 class AppSpacing {
   AppSpacing._();
   static const double xs = 4;
@@ -11,7 +10,6 @@ class AppSpacing {
   static const double lg = 24;
   static const double xl = 32;
 
-  /// Margen horizontal de pantalla (se reduce en teléfonos compactos).
   static double screen(BuildContext context) =>
       MediaQuery.sizeOf(context).width < 360 ? 16 : 22;
 }

@@ -1,10 +1,9 @@
 import 'package:flutter/material.dart';
-
 import '../data/service_catalog.dart';
-import '../services/api_client.dart'; // ApiException
+import '../services/api_client.dart'; 
 import '../services/haptics.dart';
-import '../services/session.dart'; // Session
-import '../services/solicitud_api.dart';
+import '../services/session.dart'; 
+import '../services/ciclo_api.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_theme.dart';
 import '../widgets/app_modals.dart';
@@ -47,7 +46,7 @@ class _QuoteScreenState extends State<QuoteScreen> {
     setState(() => _enviando = true);
     try {
       // Guarda el inmueble y la solicitud en la base de datos.
-      await SolicitudApi.crear(request);
+      await CicloApi.crear(request);
       if (!mounted) return;
       Haptics.success(context);
       _mostrar('¡Solicitud confirmada!');

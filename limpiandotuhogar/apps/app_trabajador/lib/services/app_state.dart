@@ -12,8 +12,6 @@ import 'requests_api.dart';
 import 'resenas_reportes_api.dart';
 import 'storage_service.dart';
 
-/// Resultado de validar si una acción está permitida. Cuando no lo está,
-/// [reason] explica por qué para mostrarlo en la interfaz.
 class ActionCheck {
   const ActionCheck.ok()
       : allowed = true,
@@ -24,17 +22,8 @@ class ActionCheck {
   final String? reason;
 }
 
-/// Respuestas del cliente que se pueden simular (modo demostración).
 enum SimulatedResponse { acepta, contraoferta, rechaza }
 
-/// Estado global de la aplicación del trabajador.
-///
-/// Hay dos tipos de solicitudes:
-///  - REALES (id `api-…`, docs/backend/25 v2): vienen del backend (consulta cada 3 s) y TODAS sus
-///    acciones van al servidor: aceptar, rechazar, iniciar, terminar con fotos y cancelar. Sin
-///    negociación ni chat; la calificación y los reportes se hacen en «Mis servicios».
-///  - De DEMOSTRACIÓN (datos simulados, «Restablecer demostración»): siguen siendo locales y se
-///    guardan con [StorageService].
 class AppState extends ChangeNotifier {
   AppState({StorageService? storage, DateTime Function()? clock})
       : _storage = storage,
@@ -52,7 +41,6 @@ class AppState extends ChangeNotifier {
   late List<ServiceRequest> _requests;
   late List<AppNotification> _notifications;
 
-  // ── Sincronización con el backend ──
   static const _remotePrefix = 'api-';
   static const _pollEvery = Duration(seconds: 3);
 
@@ -63,10 +51,6 @@ class AppState extends ChangeNotifier {
   final Set<String> _accepting = {};
 
   DateTime get now => _clock();
-
-  // ════════════════════════════════════════════════════════════════
-  // Carga y persistencia
-  // ════════════════════════════════════════════════════════════════
 
   void _seed() {
     final n = now;
@@ -95,12 +79,10 @@ class AppState extends ChangeNotifier {
           .map((e) => AppNotification.fromJson(e as Map<String, dynamic>))
           .toList();
     } catch (_) {
-      // Datos incompatibles: se vuelve a los datos simulados.
       _loggedIn = false;
       _workerId = null;
       _seed();
     }
-    // Al reabrir la app con la sesión iniciada, se reanuda la sincronización.
     if (_loggedIn && _workerId != null) _startSync();
   }
 
@@ -114,7 +96,6 @@ class AppState extends ChangeNotifier {
         'notifications': _notifications.map((n) => n.toJson()).toList(),
       };
 
-  /// Notifica a la interfaz y guarda los cambios.
   void _commit() {
     if (_disposed) return;
     notifyListeners();
@@ -132,17 +113,11 @@ class AppState extends ChangeNotifier {
     super.dispose();
   }
 
-  // ════════════════════════════════════════════════════════════════
-  // Sesión
-  // ════════════════════════════════════════════════════════════════
-
   bool get isLoggedIn => _loggedIn;
   WorkerProfile get profile => _profile;
 
-  /// Id del trabajador en el backend (null si la sesión es local/demo).
   int? get workerId => _workerId;
 
-  /// Inicia sesión localmente (cuenta de prueba). Devuelve un mensaje de error o `null`.
   String? login(String email, String password) {
     final e = email.trim().toLowerCase();
     if (e == _profile.email.toLowerCase() && password == _profile.password) {
@@ -164,10 +139,6 @@ class AppState extends ChangeNotifier {
     return 'Correo o contraseña incorrectos.';
   }
 
-  /// Sesión con una cuenta real del backend (login).
-  ///
-  /// Guarda el id del trabajador, limpia los datos de demostración y
-  /// arranca la sincronización de solicitudes.
   void loginRemote({
     required int workerId,
     required String name,
@@ -182,7 +153,6 @@ class AppState extends ChangeNotifier {
 
     final sameAccount = _profile.email.toLowerCase() == cleanEmail;
     if (sameAccount) {
-      // Misma cuenta: se conservan especialidades, horario y preferencias.
       _profile = _profile.copyWith(
         firstName: first,
         lastName: last,
@@ -379,7 +349,9 @@ class AppState extends ChangeNotifier {
 
   /// Estado local que corresponde al estado del servidor de una solicitud ASIGNADA.
   RequestStatus _estadoLocal(RemoteRequest r) => switch (r.estado) {
-        'EN_PROCESO' => r.trabajadorTerminoEn != null ? RequestStatus.finalizada : RequestStatus.enCurso,
+        'EN_PROCESO' => r.trabajadorTerminoEn != null
+            ? RequestStatus.finalizada
+            : RequestStatus.enCurso,
         'REALIZADO' => RequestStatus.finalizada,
         'CANCELADO' || 'RECHAZADO' => RequestStatus.cancelada,
         _ => RequestStatus.confirmada,
@@ -405,7 +377,8 @@ class AppState extends ChangeNotifier {
         local.statusReason = switch (remote.estado) {
           'CANCELADO' => 'La solicitud se canceló.',
           'REALIZADO' => 'Servicio realizado.',
-          'EN_PROCESO' when remote.trabajadorTerminoEn != null => 'Marcaste terminado: falta la confirmación del cliente.',
+          'EN_PROCESO' when remote.trabajadorTerminoEn != null =>
+            'Marcaste terminado: falta la confirmación del cliente.',
           _ => null,
         };
         changed = true;
@@ -485,7 +458,9 @@ class AppState extends ChangeNotifier {
     return ServiceRequest(
       id: '$_remotePrefix${r.id}',
       cleaningType: r.servicio,
-      description: r.relacion == 'INVITADO' ? 'Solicitud real · te invitaron' : 'Solicitud real · bolsa abierta',
+      description: r.relacion == 'INVITADO'
+          ? 'Solicitud real · te invitaron'
+          : 'Solicitud real · bolsa abierta',
       scheduledAt: r.fecha,
       durationHours: (r.duracionMin / 60).ceil(),
       estimateMin: r.total,
@@ -494,7 +469,8 @@ class AppState extends ChangeNotifier {
       client: client,
       space: space,
       status: status,
-      extraService: r.extras.isEmpty ? null : r.extras.map((e) => e.nombre).join(', '),
+      extraService:
+          r.extras.isEmpty ? null : r.extras.map((e) => e.nombre).join(', '),
       extraServicePrice: r.extras.fold<double>(0, (s, e) => s + e.precio),
       extraDetails: '',
       conditions: const [],
@@ -764,8 +740,11 @@ class AppState extends ChangeNotifier {
       // Misma regla que el servidor: de 30 min antes a 30 min después de la hora programada.
       final desde = r.scheduledAt.subtract(const Duration(minutes: 30));
       final hasta = r.scheduledAt.add(const Duration(minutes: 30));
-      if (now.isBefore(desde)) return ActionCheck.no('Podrás iniciar desde las ${Fmt.time(desde)}.');
-      if (now.isAfter(hasta)) return const ActionCheck.no('Pasaron más de 30 min de la hora programada: ya no se puede iniciar. La administración revisará el caso.');
+      if (now.isBefore(desde))
+        return ActionCheck.no('Podrás iniciar desde las ${Fmt.time(desde)}.');
+      if (now.isAfter(hasta))
+        return const ActionCheck.no(
+            'Pasaron más de 30 min de la hora programada: ya no se puede iniciar. La administración revisará el caso.');
       return const ActionCheck.ok();
     }
     final active = activeJob;
@@ -800,7 +779,8 @@ class AppState extends ChangeNotifier {
 
   ActionCheck canChat(ServiceRequest r) {
     if (_isRemote(r)) {
-      return const ActionCheck.no('El chat no está disponible en las solicitudes reales.');
+      return const ActionCheck.no(
+          'El chat no está disponible en las solicitudes reales.');
     }
     if (r.status == RequestStatus.disponible) {
       return const ActionCheck.no(
@@ -814,7 +794,8 @@ class AppState extends ChangeNotifier {
 
   ActionCheck canRate(ServiceRequest r) {
     if (_isRemote(r)) {
-      return const ActionCheck.no('Califica al cliente desde «Mis servicios» cuando el servicio quede realizado.');
+      return const ActionCheck.no(
+          'Califica al cliente desde «Mis servicios» cuando el servicio quede realizado.');
     }
     if (r.status != RequestStatus.finalizada) {
       return const ActionCheck.no(
@@ -909,7 +890,8 @@ class AppState extends ChangeNotifier {
     try {
       await RequestsApi.aceptar(remoteId);
     } on ApiException catch (e) {
-      if (e.codigo == 'SOLICITUD_YA_TOMADA' || e.codigo == 'SOLICITUD_VENCIDA') {
+      if (e.codigo == 'SOLICITUD_YA_TOMADA' ||
+          e.codigo == 'SOLICITUD_VENCIDA') {
         r.status = RequestStatus.cancelada;
         r.statusReason = 'Tomada por otro colaborador.';
         _commit();
@@ -936,10 +918,14 @@ class AppState extends ChangeNotifier {
 
   // ── Acciones de las solicitudes REALES (van al servidor; devuelven el error o null) ──
 
-  Future<String?> _remota(String id, Future<void> Function(int remoteId) llamada, void Function(ServiceRequest r) alTerminar) async {
+  Future<String?> _remota(
+      String id,
+      Future<void> Function(int remoteId) llamada,
+      void Function(ServiceRequest r) alTerminar) async {
     final r = _require(id);
     final remoteId = _remoteId(r);
-    if (!_isRemote(r) || remoteId == null) return 'Esta acción es solo para solicitudes reales.';
+    if (!_isRemote(r) || remoteId == null)
+      return 'Esta acción es solo para solicitudes reales.';
     try {
       await llamada(remoteId);
     } on ApiException catch (e) {
@@ -953,25 +939,30 @@ class AppState extends ChangeNotifier {
   }
 
   /// Rechazar una invitación o una de la bolsa (definitivo).
-  Future<String?> rejectRemote(String id) => _remota(id, RequestsApi.rechazar, (r) {
+  Future<String?> rejectRemote(String id) =>
+      _remota(id, RequestsApi.rechazar, (r) {
         r.status = RequestStatus.rechazada;
         r.statusReason = 'Rechazaste la solicitud.';
       });
 
-  Future<String?> startRemote(String id) => _remota(id, (rid) => RequestsApi.iniciar(rid), (r) {
+  Future<String?> startRemote(String id) =>
+      _remota(id, (rid) => RequestsApi.iniciar(rid), (r) {
         r.status = RequestStatus.enCurso;
         r.startedAt = now;
       });
 
   /// «Terminado» con 1 a 5 fotos. Queda esperando la confirmación del cliente (D54).
-  Future<String?> finishRemote(String id, List<FotoDeReporte> fotos) => _remota(id, (rid) => RequestsApi.terminar(rid, fotos), (r) {
+  Future<String?> finishRemote(String id, List<FotoDeReporte> fotos) =>
+      _remota(id, (rid) => RequestsApi.terminar(rid, fotos), (r) {
         r.status = RequestStatus.finalizada;
         r.finishedAt = now;
-        r.statusReason = 'Marcaste terminado: falta la confirmación del cliente.';
+        r.statusReason =
+            'Marcaste terminado: falta la confirmación del cliente.';
       });
 
   /// Cancelar sin cargo (24 h o más antes). Vuelve a la bolsa.
-  Future<String?> cancelRemote(String id, String motivo) => _remota(id, (rid) => RequestsApi.cancelar(rid, motivo), (r) {
+  Future<String?> cancelRemote(String id, String motivo) =>
+      _remota(id, (rid) => RequestsApi.cancelar(rid, motivo), (r) {
         r.status = RequestStatus.cancelada;
         r.statusReason = 'Cancelaste el servicio: volvió a la bolsa.';
       });
@@ -1142,10 +1133,6 @@ class AppState extends ChangeNotifier {
     _addMessage(r, MessageKind.photo, 'Foto', imagePath: path);
     _commit();
   }
-
-  // ════════════════════════════════════════════════════════════════
-  // Notificaciones
-  // ════════════════════════════════════════════════════════════════
 
   List<AppNotification> get notifications => List.unmodifiable(
       [..._notifications]..sort((a, b) => b.time.compareTo(a.time)));

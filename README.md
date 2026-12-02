@@ -130,3 +130,7 @@ Cuando una solicitud cumple con las condiciones necesarias y el administrador cu
     cd appweb
     npm install
     npm run dev
+
+# APP MOVIL
+
+    La aplicacion movil esta disponible para descargar y prbar desde el apartado releases

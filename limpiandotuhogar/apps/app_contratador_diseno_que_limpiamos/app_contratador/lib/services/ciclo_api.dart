@@ -2,6 +2,7 @@ import 'api_client.dart';
 import '../screens/service_request_data.dart';
 import 'package:flutter/foundation.dart';
 
+//GUARDA LA DATA DEL SERVICIO CONTANDO SU ID
 class ServicioCatalogo {
   const ServicioCatalogo({
     required this.id,
@@ -13,31 +14,32 @@ class ServicioCatalogo {
   final int id;
   final String nombre;
   final String descripcion;
-
-  /// Precio base en MXN, sin decimales.
   final int precioBase;
 }
 
 class Catalogo {
   Catalogo._(this.serviciosDetalle, this.servicios, this.areas, this.extras);
 
-  /// Lista completa, en el orden que manda el backend.
+//LISTA COMPLETA DE SERVICIOS
   final List<ServicioCatalogo> serviciosDetalle;
 
-  /// nombre -> id
+//MAPEA CADA COSA SU ID
   final Map<String, int> servicios;
   final Map<String, int> areas;
   final Map<String, int> extras;
 
+//GUARDA EL CATALOGO EN CACHE PARA NO TENER QUE PEDIRLO EN CADA OCASION
   static Catalogo? _cache;
 
+//OBTIENE EL CATALOGO, PRIMERO INTENTA OBTENERLO DE CACHE, SI NO LO TIENE RECARGA
   static Future<Catalogo> obtener({bool recargar = false}) async {
     if (_cache != null && !recargar) return _cache!;
 
+//OBTIENE LA LISTA DE CATALOGOS DEL BACKEND
     debugPrint('[Catalogo] GET ${ApiClient.baseUrl}/api/cliente/catalogo');
     final d =
         await ApiClient.get('/api/cliente/catalogo') as Map<String, dynamic>;
-
+//EXTRAER LOS SERVICIOS Y ASI
     final crudos = d['servicios'] as List;
     debugPrint('[Catalogo] Respuesta: ${crudos.length} servicio(s), '
         '${(d['areas'] as List).length} área(s), '
@@ -46,11 +48,13 @@ class Catalogo {
       debugPrint('[Catalogo] JSON del 1er servicio: ${crudos.first}');
     }
 
+//CONVIERTE LA DATA Y LO GUARDA EN DICCIONARIO
     Map<String, int> mapa(String clave) => {
           for (final x in d[clave] as List)
             (x as Map<String, dynamic>)['nombre'] as String: x['id'] as int
         };
 
+//GUARDA LOS SERVICIOS YA EN DETALLE
     final detalle = <ServicioCatalogo>[];
     for (final x in crudos) {
       try {
@@ -59,33 +63,37 @@ class Catalogo {
           id: m['id'] as int,
           nombre: m['nombre'] as String,
           descripcion: (m['descripcion'] as String?) ?? '',
-          // Ajusta la clave si el backend la manda con otro nombre.
           precioBase: ((m['precioBase'] ?? m['precio']) as num?)?.round() ?? 0,
         ));
       } catch (e) {
-        debugPrint('[Catalogo] ❌ Servicio con formato inesperado, se omite: '
+        debugPrint('[Catalogo] Servicio con formato inesperado, se omite: '
             '$x -> $e');
       }
     }
 
+//GUARDA EN CACHE LOS DETALLES PARA USARLOS SIN RECARGAR
     return _cache =
         Catalogo._(detalle, mapa('servicios'), mapa('areas'), mapa('extras'));
   }
 
+//VERIFICA QUE CADA SERVICIO TENGA SU ID
   int servicioId(String nombre) {
     final id = servicios[nombre];
-    if (id == null)
+    if (id == null) {
       throw ApiException('El servicio «$nombre» no está disponible por ahora.');
+    }
     return id;
   }
 }
 
-/// Cuerpo común de la cotización y la solicitud.
+//CONSTRUIR EL JSON QUE SE UTILIZARA PARA CALCULAR Y ASI UWU
 Future<Map<String, dynamic>> _pedido(ServiceRequestData req) async {
   final cat = await Catalogo.obtener();
   final fecha = req.scheduledAt;
-  if (fecha == null)
+  if (fecha == null) {
     throw ApiException('Falta elegir la fecha y la hora del servicio.');
+  }
+  //OBTIENE LOS DATOS DE LA PROPIEDAD
   final p = req.property;
   return {
     'servicioId': cat.servicioId(req.serviceTitle),
@@ -99,6 +107,7 @@ Future<Map<String, dynamic>> _pedido(ServiceRequestData req) async {
         if (cat.extras[e] != null) cat.extras[e]!
     ],
     if (req.notes.trim().isNotEmpty) 'notas': req.notes.trim(),
+    //SI SE SELECCIONA UN INMUEBLE EXISTENTE SE MANDA ESE ID, SI NO SE MANDA TODA LA DATA
     if (p.inmuebleId != null)
       'inmuebleId': p.inmuebleId
     else
@@ -114,6 +123,7 @@ Future<Map<String, dynamic>> _pedido(ServiceRequestData req) async {
   };
 }
 
+//RECIBE LOS DATOS DEL CALCULO EN BACKEND Y LO NORMALIZA A DART
 class Cotizacion {
   Cotizacion.fromJson(Map<String, dynamic> j)
       : total = (j['precio'] as Map<String, dynamic>)['total'] as num,
@@ -129,11 +139,13 @@ class Cotizacion {
   final DateTime finEstimado;
 }
 
+//LE ANADE AL ID A LA FOTO PARA QUE SE PUEDAN OBTENER POSTERIORMENTE
 class FotoTerminado {
   FotoTerminado.fromJson(Map<String, dynamic> j) : id = j['id'] as int;
   final int id;
 }
 
+//CARGA LOS DETALLES DE LA SOLICITUDES, NO LOS EDITA O ALGO, RECIBE DESDE BACK NADA MAS
 class DetalleSolicitud {
   DetalleSolicitud.fromJson(Map<String, dynamic> j)
       : id = j['id'] as int,
@@ -170,6 +182,7 @@ class DetalleSolicitud {
           for (final f in j['fotosTerminado'] as List)
             FotoTerminado.fromJson(f as Map<String, dynamic>)
         ],
+        //DEVUELVE LAS ACCIONES QUE SE PUEDEN HACER CON ESTA SOLICITUD
         puedeCancelar =
             (j['acciones'] as Map<String, dynamic>)['puedeCancelar'] as bool,
         motivoNoCancelar = (j['acciones']
@@ -183,7 +196,7 @@ class DetalleSolicitud {
 
   final int id;
   final String estado;
-  final String modo; 
+  final String modo;
   final String servicio;
   final DateTime fechaProgramada;
   final DateTime? finEstimado;
@@ -203,13 +216,16 @@ class DetalleSolicitud {
   final bool puedeInvitarOtro;
   final bool puedeConfirmar;
 
+//DETERMINA SI ESTA ACTIVA SEGUN EL ESTADO
   bool get activa =>
       const ['PENDIENTE', 'CONFIRMADO', 'EN_PROCESO'].contains(estado);
 }
 
+//RUTAS DE LAS PETICIONES
 class CicloApi {
   CicloApi._();
 
+//DEVUELVE EL PRECIO CALCULADO SEGUN LA DATA ENVIADA
   static Future<Cotizacion> cotizar(ServiceRequestData req) async {
     final d =
         await ApiClient.post('/api/cliente/cotizaciones', await _pedido(req))
@@ -217,6 +233,7 @@ class CicloApi {
     return Cotizacion.fromJson(d['cotizacion'] as Map<String, dynamic>);
   }
 
+//CREA UNA SOLICITUD
   static Future<int> crear(ServiceRequestData req) async {
     final cuerpo = await _pedido(req);
     if (req.collaboratorId != null) cuerpo['trabajadorId'] = req.collaboratorId;
@@ -225,23 +242,32 @@ class CicloApi {
     return (d['solicitud'] as Map<String, dynamic>)['id'] as int;
   }
 
+//DEVUELVE LA INFO DE LA SOLICITUD
   static Future<DetalleSolicitud> detalle(int id) async {
     final d = await ApiClient.get('/api/cliente/solicitudes/$id')
         as Map<String, dynamic>;
     return DetalleSolicitud.fromJson(d['solicitud'] as Map<String, dynamic>);
   }
 
+//ENVIA UNA SOLICITUD EXISTENTE A LA BOLSA
   static Future<void> enviarABolsa(int id) =>
       ApiClient.post('/api/cliente/solicitudes/$id/bolsa');
+
+//ENVIA LA SOLICITUD A UN TRABAJADOR DETERMINADO
   static Future<void> invitar(int id, int trabajadorId) => ApiClient.post(
       '/api/cliente/solicitudes/$id/invitaciones',
       {'trabajadorId': trabajadorId});
+
+//CANCELA LA SOLICITUD 
   static Future<void> cancelar(int id, {String? motivo}) => ApiClient.post(
       '/api/cliente/solicitudes/$id/cancelar',
       {if (motivo != null && motivo.isNotEmpty) 'motivo': motivo});
+
+//INDICA SI SE PUEDE CONFIRMAR LA SOLICITUD
   static Future<void> confirmar(int id) =>
       ApiClient.post('/api/cliente/solicitudes/$id/confirmar');
 
+//ES PARA LA URL DE LAS FOTOS PERO NO SE USA DE MIENTRAS
   static Future<String> urlFoto(int id, int fotoId) async {
     final d =
         await ApiClient.get('/api/cliente/solicitudes/$id/evidencias/$fotoId')
@@ -263,26 +289,31 @@ class Inmueble {
 
   final int id;
   final String nombre;
-  final String tipo; 
+  final String tipo;
   final String direccion;
   final int habitaciones;
   final int banos;
   final int mediosBanos;
   final int pisos;
 
+//TRANSFORMA LOS TIPOS PARA QUE SEAN MAS AMIGABLES 
   String get tipoApp => switch (tipo) {
         'OFICINA' => 'Oficina',
         'DEPARTAMENTO' => 'Departamento',
         _ => 'Casa'
       };
 
+//GENERA EL RESUMEN DEL INMUEBLE ASI COMO ANADE EL PRURAL XD
   String get resumen =>
       '$tipoApp · $habitaciones hab. · $banos baño${banos == 1 ? '' : 's'}${mediosBanos > 0 ? ' · $mediosBanos medio${mediosBanos == 1 ? '' : 's'}' : ''} · $pisos nivel${pisos == 1 ? '' : 'es'}';
 }
 
+
+//API PERO DE LOS INMUEBLES XDDDDD
 class InmueblesApi {
   InmueblesApi._();
 
+//LEER TODOS
   static Future<List<Inmueble>> listar() async {
     final d =
         await ApiClient.get('/api/cliente/inmuebles') as Map<String, dynamic>;
@@ -292,6 +323,7 @@ class InmueblesApi {
     ];
   }
 
+//DEFINE EL CUERPO DEL INMUEBLE PARA LLENARLO U OBTENERLO
   static Map<String, dynamic> _cuerpo(String nombre, PropertyData p) => {
         'nombre': nombre,
         'tipo': p.apiType,
@@ -319,6 +351,7 @@ class InmueblesApi {
       ApiClient.delete('/api/cliente/inmuebles/$id');
 }
 
+//CONVIERTE EL JSON OBTENIDO DE UNA NOTIFICACION
 class Notificacion {
   Notificacion.fromJson(Map<String, dynamic> j)
       : id = j['id'] as int,
@@ -345,6 +378,7 @@ class NotificacionesApi {
     final d = await ApiClient.get('/api/cliente/notificaciones')
         as Map<String, dynamic>;
     return (
+      //PARA EL CONTADOR DE NOTIFICACIONES PENDIENTES
       d['noLeidas'] as int,
       [
         for (final n in d['notificaciones'] as List)
@@ -355,10 +389,12 @@ class NotificacionesApi {
 
   static Future<void> marcarLeida(int id) =>
       ApiClient.post('/api/cliente/notificaciones/$id/leida');
+
   static Future<void> marcarTodas() =>
       ApiClient.post('/api/cliente/notificaciones/leidas');
 }
 
+//POSIBLES ERRORES DEL CICLO DE SOLICITUDES
 String mensajeDelCiclo(Object e) {
   if (e is ApiException) {
     return switch (e.codigo) {

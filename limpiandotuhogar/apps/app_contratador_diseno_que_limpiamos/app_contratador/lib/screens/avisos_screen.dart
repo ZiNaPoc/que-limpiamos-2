@@ -16,12 +16,10 @@ import 'app_bottom_nav.dart';
 import 'rate_screen.dart';
 import 'solicitud_detalle_screen.dart';
 
-/// Nombre de respaldo si el backend no manda el nombre del colaborador.
-/// Esta pantalla ya usa el nombre real; se deja la constante por si otro
-/// archivo todavía la importa.
-const String kColaborador = 'Nicte';
+//NOMBRE PLACEHOLDER POR SI LLEGA A PASAR UN PROBLEMA JAJA
+const String kColaborador = 'Naomy';
 
-/// Una solicitud aceptada por un colaborador.
+//SOLICITUD ACEPTADA POR UN TRABAJADOR
 class _Aviso {
   const _Aviso({
     required this.id,
@@ -34,8 +32,6 @@ class _Aviso {
   final int id;
   final String colaborador;
   final String detalle;
-
-  /// Lo indica el servidor (finalizado, dentro de 168 h, sin reseña previa).
   final bool puedeCalificar;
   final bool yaCalificado;
 }
@@ -47,11 +43,11 @@ class AvisosScreen extends StatefulWidget {
   State<AvisosScreen> createState() => _AvisosScreenState();
 }
 
+//SE DECLARA PARA USARSE A LA HORA DE REINICAR LA CARGA
 class _AvisosScreenState extends State<AvisosScreen> {
   static const Duration _pollEvery = Duration(seconds: 4);
 
   List<_Aviso> _avisos = const [];
-  // Avisos REALES del servidor (D60): confirmaciones, rechazos, vencimientos, D54, reportes…
   List<Notificacion> _notificaciones = const [];
   int _noLeidas = 0;
   bool _cargando = true;
@@ -59,10 +55,11 @@ class _AvisosScreenState extends State<AvisosScreen> {
   String? _error;
   Timer? _timer;
 
-  // Por solicitud (antes era uno solo para toda la pantalla).
   final Set<int> _leidos = {};
   final Set<int> _calificados = {};
 
+//CARGA LAS SOLICITUDES Y LAS NOTIS AL ABRIR ESA COSA
+//PERIODICAMENTE LO VUELVE A CARGAR
   @override
   void initState() {
     super.initState();
@@ -70,20 +67,24 @@ class _AvisosScreenState extends State<AvisosScreen> {
     _timer = Timer.periodic(_pollEvery, (_) => _cargar());
   }
 
+//UTILIZA DISPOSE PARA NO SEGUIR HACIENDO PETICIONES UNA VEZ SE CIERRE LA PESTANA
   @override
   void dispose() {
     _timer?.cancel();
     super.dispose();
   }
 
+
   Future<void> _cargar() async {
     final clienteId = Session.instance.user?.id;
+    //VERIFICA QUE USER TENGA UNA SESION Y NO SE ESTE CARGANDO YA PARA PODER HACER LA CARGA
     if (clienteId == null || _cargandoAhora) {
       if (mounted && _cargando) setState(() => _cargando = false);
       return;
     }
     _cargandoAhora = true;
     try {
+      //PIDE LA SOLICITUDES Y LAS NOTIFICACIONES
       final avisos = _parse(await HistorialApi.misSolicitudes());
       final (noLeidas, notificaciones) = await NotificacionesApi.listar();
       if (!mounted) return;
@@ -106,7 +107,7 @@ class _AvisosScreenState extends State<AvisosScreen> {
     }
   }
 
-  /// Se queda con las solicitudes que ya tienen colaborador (confirmadas, en proceso o finalizadas).
+//GUARDA LAS SOLICITUDES QUE YA TIENEN UN TRABAJADOR
   List<_Aviso> _parse(List<SolicitudCliente> solicitudes) {
     const estados = {'CONFIRMADO', 'EN_PROCESO', 'REALIZADO'};
     return [
@@ -114,25 +115,30 @@ class _AvisosScreenState extends State<AvisosScreen> {
         if (s.trabajadorId != null && estados.contains(s.estado))
           _Aviso(
             id: s.id,
-            colaborador: (s.trabajadorNombre ?? '').isEmpty ? 'Tu colaborador' : s.trabajadorNombre!,
-            detalle: [s.servicio, _fmt(s.fechaProgramada.toLocal())].join(' · '),
+            colaborador: (s.trabajadorNombre ?? '').isEmpty
+                ? 'Tu colaborador'
+                : s.trabajadorNombre!,
+            detalle:
+                [s.servicio, _fmt(s.fechaProgramada.toLocal())].join(' · '),
             puedeCalificar: s.puedeCalificar,
             yaCalificado: s.miResena != null,
           ),
     ];
   }
 
+//CONVIERTE LA FECHA Y AGREGA 0s
   String _fmt(DateTime d) {
     String dos(int n) => n.toString().padLeft(2, '0');
     return '${dos(d.day)}/${dos(d.month)}/${d.year} ${dos(d.hour)}:${dos(d.minute)}';
   }
 
-  // Sin chat en las solicitudes reales (docs/backend/25 v2): se abre el detalle de la solicitud.
+//AGREGA LA NOTI A LEIDOS PARA PODERLE QUITAR EL PUNTITO DE NUEVO Y ABRE DETALLE
   void _abrirDetalle(_Aviso a) {
     setState(() => _leidos.add(a.id));
     AppRoutes.push(context, SolicitudDetalleScreen(solicitudId: a.id));
   }
 
+//MANDA EL ESTADO DE LEIDO AL SERVIDOR PARA QUITARLO DE LA LISTA DE NUEVOS
   Future<void> _abrirNotificacion(Notificacion n) async {
     if (!n.leida) {
       try {
@@ -140,10 +146,15 @@ class _AvisosScreenState extends State<AvisosScreen> {
       } catch (_) {}
     }
     if (!mounted) return;
-    if (n.solicitudId != null) await AppRoutes.push(context, SolicitudDetalleScreen(solicitudId: n.solicitudId!));
-    await _cargar();
+    if (n.solicitudId != null) {
+      await AppRoutes.push(
+          context, SolicitudDetalleScreen(solicitudId: n.solicitudId!));
+          //SALIENDO LLAMA A CARGAR PARA RELLENAR CON LAS POSIBLES NUEVAS SOLIS
+      await _cargar();
+    }
   }
 
+//PUES MARCA TODAS COMO LEIDAS Y VUELVE A CARGAR
   Future<void> _marcarTodas() async {
     try {
       await NotificacionesApi.marcarTodas();
@@ -151,6 +162,7 @@ class _AvisosScreenState extends State<AvisosScreen> {
     await _cargar();
   }
 
+//
   Future<void> _abrirCalificar(_Aviso a) async {
     final enviado = await AppRoutes.push<bool>(
       context,
@@ -176,8 +188,11 @@ class _AvisosScreenState extends State<AvisosScreen> {
       body: WaveBackground(
         headerHeight: 190,
         child: ListView(
-          padding: EdgeInsets.fromLTRB(pad, MediaQuery.paddingOf(context).top + 16,
-              pad, AppBottomNav.reservedHeight(context)),
+          padding: EdgeInsets.fromLTRB(
+              pad,
+              MediaQuery.paddingOf(context).top + 16,
+              pad,
+              AppBottomNav.reservedHeight(context)),
           children: [
             TabHeader(
               title: 'Avisos',
@@ -236,21 +251,36 @@ class _AvisosScreenState extends State<AvisosScreen> {
             onTap: () => _abrirNotificacion(n),
             padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
             child: Row(children: [
-              Icon(n.leida ? Icons.notifications_none_rounded : Icons.notifications_active_rounded, color: n.leida ? AppColors.inkSoft : AppColors.primaryStrong),
+              Icon(
+                  n.leida
+                      ? Icons.notifications_none_rounded
+                      : Icons.notifications_active_rounded,
+                  color: n.leida ? AppColors.inkSoft : AppColors.primaryStrong),
               const SizedBox(width: 12),
               Expanded(
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text(n.titulo, style: AppText.bodyStrong.copyWith(fontWeight: n.leida ? FontWeight.w500 : FontWeight.w700)),
-                  Text(n.mensaje, style: AppText.caption),
-                  Text(_fmt(n.fecha.toLocal()), style: AppText.caption.copyWith(color: AppColors.inkSoft)),
-                ]),
+                child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(n.titulo,
+                          style: AppText.bodyStrong.copyWith(
+                              fontWeight:
+                                  n.leida ? FontWeight.w500 : FontWeight.w700)),
+                      Text(n.mensaje, style: AppText.caption),
+                      Text(_fmt(n.fecha.toLocal()),
+                          style: AppText.caption
+                              .copyWith(color: AppColors.inkSoft)),
+                    ]),
               ),
             ]),
           ),
         ));
       }
       if (_noLeidas > 0) {
-        widgets.add(Align(alignment: Alignment.centerRight, child: TextButton(onPressed: _marcarTodas, child: const Text('Marcar todos como leídos'))));
+        widgets.add(Align(
+            alignment: Alignment.centerRight,
+            child: TextButton(
+                onPressed: _marcarTodas,
+                child: const Text('Marcar todos como leídos'))));
       }
       widgets.add(const SizedBox(height: 14));
     }
@@ -334,8 +364,7 @@ class _AvisosScreenState extends State<AvisosScreen> {
                   alignment: Alignment.centerRight,
                   child: FilledButton.icon(
                     onPressed: () => _abrirDetalle(a),
-                    icon: const Icon(Icons.receipt_long_outlined,
-                        size: 16),
+                    icon: const Icon(Icons.receipt_long_outlined, size: 16),
                     label: const Text('Ver detalle'),
                     style: FilledButton.styleFrom(
                       backgroundColor: AppColors.primaryStrong,
@@ -375,8 +404,8 @@ class _AvisosScreenState extends State<AvisosScreen> {
               children: [
                 Text(
                   calificado ? 'Servicio calificado' : 'Califica tu servicio',
-                  style: AppText.bodyStrong
-                      .copyWith(fontWeight: FontWeight.w700),
+                  style:
+                      AppText.bodyStrong.copyWith(fontWeight: FontWeight.w700),
                 ),
                 const SizedBox(height: 2),
                 Text(
