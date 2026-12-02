@@ -1,12 +1,18 @@
 import { API_URL, apiFetch } from "./api";
 
-// Supervisión de solicitudes (docs/backend/25 v2 §5 y §7.2). Solo LECTURA: el panel no asigna,
-// reasigna, confirma, finaliza ni cancela solicitudes (D24). La única intervención es la
-// resolución del servicio cuando hay un reporte, con el permiso de incidencias.
-
-export type EstadoApi = "PENDIENTE" | "CONFIRMADO" | "EN_PROCESO" | "REALIZADO" | "CANCELADO" | "RECHAZADO";
+export type EstadoApi =
+  | "PENDIENTE"
+  | "CONFIRMADO"
+  | "EN_PROCESO"
+  | "REALIZADO"
+  | "CANCELADO"
+  | "RECHAZADO";
 export type ModoApi = "INVITACION" | "BOLSA";
-export type AlertaApi = "REPORTE_ACTIVO" | "SIN_INICIAR" | "ESPERANDO_CONFIRMACION" | "POR_VENCER";
+export type AlertaApi =
+  | "REPORTE_ACTIVO"
+  | "SIN_INICIAR"
+  | "ESPERANDO_CONFIRMACION"
+  | "POR_VENCER";
 
 export const ETIQUETA_DE_ESTADO: Record<EstadoApi, string> = {
   PENDIENTE: "Pendiente",
@@ -17,7 +23,10 @@ export const ETIQUETA_DE_ESTADO: Record<EstadoApi, string> = {
   RECHAZADO: "Rechazado",
 };
 
-export const ETIQUETA_DE_MODO: Record<ModoApi, string> = { INVITACION: "Invitación", BOLSA: "Bolsa abierta" };
+export const ETIQUETA_DE_MODO: Record<ModoApi, string> = {
+  INVITACION: "Invitación",
+  BOLSA: "Bolsa abierta",
+};
 
 export const ETIQUETA_DE_ALERTA: Record<AlertaApi, string> = {
   REPORTE_ACTIVO: "Reporte activo",
@@ -44,7 +53,12 @@ export const ETIQUETA_DE_MOTIVO_DE_CIERRE: Record<string, string> = {
   VENCIDA: "la solicitud venció",
 };
 
-export const ETIQUETA_DE_ACTOR: Record<string, string> = { CLIENTE: "Cliente", TRABAJADOR: "Colaborador", ADMIN: "Administración", SISTEMA: "Sistema" };
+export const ETIQUETA_DE_ACTOR: Record<string, string> = {
+  CLIENTE: "Cliente",
+  TRABAJADOR: "Colaborador",
+  ADMIN: "Administración",
+  SISTEMA: "Sistema",
+};
 
 export const ETIQUETA_DE_VIA: Record<string, string> = {
   CLIENTE: "confirmado por el cliente",
@@ -63,16 +77,32 @@ export type SolicitudEnLista = {
   finEstimado: string | null;
   creadaEn: string;
   precio: number;
-  cliente: { id: number; nombre: string; correo: string; telefono: string | null };
+  cliente: {
+    id: number;
+    nombre: string;
+    correo: string;
+    telefono: string | null;
+  };
   trabajador: { id: number; nombre: string; estado: string } | null;
   invitaciones: { pendientes: number; rechazadas: number };
   reportesActivos: number;
   alertas: AlertaApi[];
 };
 
-export type ListadoDeSupervision = { total: number; pagina: number; tamano: number; actualizadoEn: string; solicitudes: SolicitudEnLista[] };
+export type ListadoDeSupervision = {
+  total: number;
+  pagina: number;
+  tamano: number;
+  actualizadoEn: string;
+  solicitudes: SolicitudEnLista[];
+};
 
-export type FotoDeSolicitud = { id: number; tipoMime: string | null; tamanoBytes: number | null; fecha?: string };
+export type FotoDeSolicitud = {
+  id: number;
+  tipoMime: string | null;
+  tamanoBytes: number | null;
+  fecha?: string;
+};
 
 export type DetalleDeSupervision = {
   id: number;
@@ -85,16 +115,55 @@ export type DetalleDeSupervision = {
   creadaEn: string;
   actualizadoEn: string;
   direccion: string;
-  inmueble: { nombre: string | null; tipo: string | null; habitaciones: number | null; banos: number | null; mediosBanos: number | null; pisos: number | null; guardado: boolean };
+  inmueble: {
+    nombre: string | null;
+    tipo: string | null;
+    habitaciones: number | null;
+    banos: number | null;
+    mediosBanos: number | null;
+    pisos: number | null;
+    guardado: boolean;
+  };
   notas: string | null;
   areas: string[];
   extras: { nombre: string; precio: number; duracionMin: number }[];
   especialidades: string[];
-  precio: { total: number; base: number; extras: number; metodoPago: string; estadoPago: string };
-  cliente: { id: number; nombre: string; correo: string; telefono: string | null; verificacion: string | null };
-  trabajador: { id: number; nombre: string; estado: string; telefono: string } | null;
-  trabajadores: { trabajador: { id: number; nombre: string }; origen: "INVITACION" | "BOLSA"; estado: string; motivoCierre: string | null; creadaEn: string; respondidaEn: string | null }[];
-  historial: { fecha: string; estadoAnterior: EstadoApi | null; estadoNuevo: EstadoApi; actor: string; actorNombre: string; motivo: string | null }[];
+  precio: {
+    total: number;
+    base: number;
+    extras: number;
+    metodoPago: string;
+    estadoPago: string;
+  };
+  cliente: {
+    id: number;
+    nombre: string;
+    correo: string;
+    telefono: string | null;
+    verificacion: string | null;
+  };
+  trabajador: {
+    id: number;
+    nombre: string;
+    estado: string;
+    telefono: string;
+  } | null;
+  trabajadores: {
+    trabajador: { id: number; nombre: string };
+    origen: "INVITACION" | "BOLSA";
+    estado: string;
+    motivoCierre: string | null;
+    creadaEn: string;
+    respondidaEn: string | null;
+  }[];
+  historial: {
+    fecha: string;
+    estadoAnterior: EstadoApi | null;
+    estadoNuevo: EstadoApi;
+    actor: string;
+    actorNombre: string;
+    motivo: string | null;
+  }[];
   marcas: {
     trabajadorTerminoEn: string | null;
     clienteConfirmoEn: string | null;
@@ -105,41 +174,91 @@ export type DetalleDeSupervision = {
   };
   fotosTerminado: FotoDeSolicitud[];
   verContenidoDeReportes: boolean;
-  reportes: { id: number; reportadoPor: "CLIENTE" | "TRABAJADOR"; tipo: string; estado: string; fecha: string; eliminado: boolean; activo: boolean; descripcion?: string | null; fotos?: FotoDeSolicitud[] }[];
-  resolucion: { id: number; resultadoServicio: "REALIZADO" | "NO_REALIZADO"; motivo: string; admin: string; fecha: string } | null;
+  reportes: {
+    id: number;
+    reportadoPor: "CLIENTE" | "TRABAJADOR";
+    tipo: string;
+    estado: string;
+    fecha: string;
+    eliminado: boolean;
+    activo: boolean;
+    descripcion?: string | null;
+    fotos?: FotoDeSolicitud[];
+  }[];
+  resolucion: {
+    id: number;
+    resultadoServicio: "REALIZADO" | "NO_REALIZADO";
+    motivo: string;
+    admin: string;
+    fecha: string;
+  } | null;
   alertas: AlertaApi[];
   puedeResolver: boolean;
 };
 
-export type FiltrosDeSupervision = { estado: EstadoApi | ""; modo: ModoApi | ""; busqueda: string; desde: string; hasta: string; atencion: boolean };
+export type FiltrosDeSupervision = {
+  estado: EstadoApi | "";
+  modo: ModoApi | "";
+  busqueda: string;
+  desde: string;
+  hasta: string;
+  atencion: boolean;
+};
 
-export const FILTROS_DE_SUPERVISION_VACIOS: FiltrosDeSupervision = { estado: "", modo: "", busqueda: "", desde: "", hasta: "", atencion: false };
+export const FILTROS_DE_SUPERVISION_VACIOS: FiltrosDeSupervision = {
+  estado: "",
+  modo: "",
+  busqueda: "",
+  desde: "",
+  hasta: "",
+  atencion: false,
+};
 
 const RUTA = "/api/admin/solicitudes";
 
-export async function consultarSolicitudes(filtros: FiltrosDeSupervision, tamano = 100): Promise<ListadoDeSupervision> {
+export async function consultarSolicitudes(
+  filtros: FiltrosDeSupervision,
+  tamano = 100,
+): Promise<ListadoDeSupervision> {
   const q = new URLSearchParams({ tamano: String(tamano) });
   if (filtros.estado) q.set("estado", filtros.estado);
   if (filtros.modo) q.set("modo", filtros.modo);
   if (filtros.busqueda.trim()) q.set("q", filtros.busqueda.trim());
   // Las fechas del filtro son días locales: desde el inicio del primero hasta el final del último.
-  if (filtros.desde) q.set("desde", new Date(`${filtros.desde}T00:00:00`).toISOString());
-  if (filtros.hasta) q.set("hasta", new Date(`${filtros.hasta}T23:59:59`).toISOString());
+  if (filtros.desde)
+    q.set("desde", new Date(`${filtros.desde}T00:00:00`).toISOString());
+  if (filtros.hasta)
+    q.set("hasta", new Date(`${filtros.hasta}T23:59:59`).toISOString());
   if (filtros.atencion) q.set("atencion", "1");
   return apiFetch<ListadoDeSupervision>(`${RUTA}?${q.toString()}`);
 }
 
-export async function consultarDetalle(id: number): Promise<DetalleDeSupervision> {
-  return (await apiFetch<{ solicitud: DetalleDeSupervision }>(`${RUTA}/${id}`)).solicitud;
+export async function consultarDetalle(
+  id: number,
+): Promise<DetalleDeSupervision> {
+  return (await apiFetch<{ solicitud: DetalleDeSupervision }>(`${RUTA}/${id}`))
+    .solicitud;
 }
 
 /** URL absoluta y temporal (60 s) de una foto de la solicitud. */
-export async function urlDeFotoDeSolicitud(idSolicitud: number, idFoto: number): Promise<string> {
-  const r = await apiFetch<{ url: string }>(`${RUTA}/${idSolicitud}/evidencias/${idFoto}`);
+export async function urlDeFotoDeSolicitud(
+  idSolicitud: number,
+  idFoto: number,
+): Promise<string> {
+  const r = await apiFetch<{ url: string }>(
+    `${RUTA}/${idSolicitud}/evidencias/${idFoto}`,
+  );
   return `${API_URL}${r.url}`;
 }
 
 /** Resolución del servicio: inmutable; si otro admin resolvió antes, el backend responde 409. */
-export async function resolverServicio(idSolicitud: number, resultadoServicio: "REALIZADO" | "NO_REALIZADO", motivo: string) {
-  return apiFetch<{ resolucion: { id: number } }>(`${RUTA}/${idSolicitud}/resolucion`, { method: "POST", body: JSON.stringify({ resultadoServicio, motivo }) });
+export async function resolverServicio(
+  idSolicitud: number,
+  resultadoServicio: "REALIZADO" | "NO_REALIZADO",
+  motivo: string,
+) {
+  return apiFetch<{ resolucion: { id: number } }>(
+    `${RUTA}/${idSolicitud}/resolucion`,
+    { method: "POST", body: JSON.stringify({ resultadoServicio, motivo }) },
+  );
 }

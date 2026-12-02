@@ -2,15 +2,16 @@ import 'package:flutter/material.dart';
 
 import '../data/service_catalog.dart';
 import '../navigation/app_routes.dart';
+import '../services/validaciones_contenido.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_theme.dart';
+import '../widgets/buttons.dart';
 import '../widgets/common.dart';
 import '../widgets/flow_widgets.dart';
 import '../widgets/wave_background.dart';
 import 'app_bottom_nav.dart';
 import 'service_details_screen.dart';
 
-/// «Servicios»: elige el tipo de limpieza.
 class ServicesScreen extends StatefulWidget {
   const ServicesScreen({super.key});
 
@@ -19,7 +20,24 @@ class ServicesScreen extends StatefulWidget {
 }
 
 class _ServicesScreenState extends State<ServicesScreen> {
-  static const List<CleaningService> services = ServiceCatalog.services;
+  List<CleaningService>? _services;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _cargar();
+  }
+
+  Future<void> _cargar() async {
+    setState(() => _error = null);
+    try {
+      final lista = await ServiceCatalog.cargar();
+      if (mounted) setState(() => _services = lista);
+    } catch (e) {
+      if (mounted) setState(() => _error = mensajeDeError(e));
+    }
+  }
 
   void _abrirServicio(CleaningService service) {
     AppRoutes.push(context, ServiceDetailsScreen.fromService(service));
@@ -28,14 +46,20 @@ class _ServicesScreenState extends State<ServicesScreen> {
   @override
   Widget build(BuildContext context) {
     final pad = AppSpacing.screen(context);
+    final cargando = _services == null && _error == null;
+    final lista = _services ??
+        (_error != null ? ServiceCatalog.services : const <CleaningService>[]);
 
     return Scaffold(
       extendBody: true,
       body: WaveBackground(
         headerHeight: 210,
         child: ListView(
-          padding: EdgeInsets.fromLTRB(pad, MediaQuery.paddingOf(context).top + 16,
-              pad, AppBottomNav.reservedHeight(context)),
+          padding: EdgeInsets.fromLTRB(
+              pad,
+              MediaQuery.paddingOf(context).top + 16,
+              pad,
+              AppBottomNav.reservedHeight(context)),
           children: [
             const TabHeader(
               title: 'Servicios',
@@ -44,14 +68,34 @@ class _ServicesScreenState extends State<ServicesScreen> {
             const SizedBox(height: 18),
             const _HowItWorks(),
             const SizedBox(height: 18),
-            for (var i = 0; i < services.length; i++)
+            if (_error != null)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 16),
+                child: NoticeBox.error(
+                  message: _error!,
+                  action:
+                      AppLinkButton(label: 'Reintentar', onPressed: _cargar),
+                ),
+              ),
+            if (cargando)
+              const Padding(
+                padding: EdgeInsets.all(32),
+                child: Center(child: CircularProgressIndicator()),
+              ),
+            if (_services != null && lista.isEmpty)
+              const EmptyState(
+                icon: Icons.cleaning_services_outlined,
+                title: 'No hay servicios disponibles',
+                message: 'Vuelve a intentarlo en unos minutos.',
+              ),
+            for (var i = 0; i < lista.length; i++)
               Padding(
                 padding: const EdgeInsets.only(bottom: 16),
                 child: FadeSlideIn(
                   delay: FadeSlideIn.stagger(i),
                   child: ServiceTile(
-                    service: services[i],
-                    onTap: () => _abrirServicio(services[i]),
+                    service: lista[i],
+                    onTap: () => _abrirServicio(lista[i]),
                   ),
                 ),
               ),
@@ -98,8 +142,8 @@ class _HowItWorks extends StatelessWidget {
                   Text('${i + 1}. ${steps[i].$2}',
                       textAlign: TextAlign.center,
                       maxLines: 2,
-                      style: AppText.caption.copyWith(
-                          fontSize: 10.5, color: AppColors.inkSoft)),
+                      style: AppText.caption
+                          .copyWith(fontSize: 10.5, color: AppColors.inkSoft)),
                 ],
               ),
             ),

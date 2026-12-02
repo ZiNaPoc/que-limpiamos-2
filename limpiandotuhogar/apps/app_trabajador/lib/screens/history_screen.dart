@@ -42,14 +42,13 @@ class _HistoryScreenState extends State<HistoryScreen> {
     final past = done.length > 1 ? done.sublist(1) : <ServiceRequest>[];
 
     return ListView(
-      padding: EdgeInsets.fromLTRB(pad, 0, pad, 28),
+      padding: EdgeInsets.fromLTRB(pad, 0, pad, 32),
       children: [
         ScreenHeader(
           title: 'Historial',
           onBack: () => MainShell.of(context)?.goTo(MainShellState.tabHome),
         ),
-        const SizedBox(height: 12),
-        // Fase 3b: servicios REALES del backend, con calificar, reportar y reputación del cliente.
+        const SizedBox(height: 16),
         AppCard(
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
           onTap: () => AppRoutes.push(context, const MisServiciosScreen()),
@@ -57,7 +56,9 @@ class _HistoryScreenState extends State<HistoryScreen> {
             children: [
               Icon(Icons.work_outline_rounded, color: AppColors.primaryStrong),
               SizedBox(width: 12),
-              Expanded(child: Text('Mis servicios: calificar y reportar', style: AppText.bodyStrong)),
+              Expanded(
+                  child: Text('Mis servicios: calificar y reportar',
+                      style: AppText.bodyStrong)),
               Icon(Icons.chevron_right_rounded, color: AppColors.primaryStrong),
             ],
           ),
@@ -67,12 +68,24 @@ class _HistoryScreenState extends State<HistoryScreen> {
           spacing: 8,
           runSpacing: 8,
           children: [
-            ActionChip(avatar: const Icon(Icons.star_rounded, size: 18), label: const Text('Mi reputación'), onPressed: () => AppRoutes.push(context, const ResenasRecibidasScreen())),
-            ActionChip(avatar: const Icon(Icons.rate_review_outlined, size: 18), label: const Text('Reseñas que escribí'), onPressed: () => AppRoutes.push(context, const MisResenasScreen())),
-            ActionChip(avatar: const Icon(Icons.flag_outlined, size: 18), label: const Text('Mis reportes'), onPressed: () => AppRoutes.push(context, const MisReportesScreen())),
+            ActionChip(
+                avatar: const Icon(Icons.star_rounded, size: 18),
+                label: const Text('Mi reputación'),
+                onPressed: () =>
+                    AppRoutes.push(context, const ResenasRecibidasScreen())),
+            ActionChip(
+                avatar: const Icon(Icons.rate_review_outlined, size: 18),
+                label: const Text('Reseñas que escribí'),
+                onPressed: () =>
+                    AppRoutes.push(context, const MisResenasScreen())),
+            ActionChip(
+                avatar: const Icon(Icons.flag_outlined, size: 18),
+                label: const Text('Mis reportes'),
+                onPressed: () =>
+                    AppRoutes.push(context, const MisReportesScreen())),
           ],
         ),
-        const SizedBox(height: 12),
+        const SizedBox(height: 16),
         AppCard(
           color: AppColors.ice,
           shadow: false,
@@ -80,7 +93,8 @@ class _HistoryScreenState extends State<HistoryScreen> {
           onTap: () => AppRoutes.push(context, const EarningsScreen()),
           child: Row(
             children: [
-              const Icon(Icons.insights_rounded, color: AppColors.primaryStrong),
+              const Icon(Icons.insights_rounded,
+                  color: AppColors.primaryStrong),
               const SizedBox(width: 12),
               Expanded(
                 child: Text(
@@ -89,11 +103,12 @@ class _HistoryScreenState extends State<HistoryScreen> {
                 ),
               ),
               Text('Ver ingresos',
-                  style: AppText.label.copyWith(color: AppColors.primaryStrong)),
+                  style:
+                      AppText.label.copyWith(color: AppColors.primaryStrong)),
             ],
           ),
         ),
-        const SizedBox(height: 14),
+        const SizedBox(height: 16),
         ChoiceChips<_HistoryTab>(
           options: _HistoryTab.values,
           selected: _tab,
@@ -103,7 +118,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
               t == _HistoryTab.realizados ? done.length : closed.length,
           onSelected: (t) => setState(() => _tab = t),
         ),
-        const SizedBox(height: 16),
+        const SizedBox(height: 20),
         AnimatedSwitcher(
           duration: AppDurations.medium,
           child: _tab == _HistoryTab.realizados
@@ -185,6 +200,28 @@ class _HistoryScreenState extends State<HistoryScreen> {
   }
 }
 
+Widget _jobPhoto(
+  ServiceRequest r, {
+  required double size,
+  required int cacheWidth,
+}) {
+  final photos = r.space.photos;
+  if (photos.isEmpty) {
+    return Container(
+      width: size,
+      height: size,
+      color: AppColors.ice,
+      alignment: Alignment.center,
+      child: Icon(
+        Icons.cleaning_services_rounded,
+        size: size * 0.45,
+        color: AppColors.primaryStrong,
+      ),
+    );
+  }
+  return AppImage(path: photos.first, cacheWidth: cacheWidth);
+}
+
 class _LatestJobCard extends StatelessWidget {
   const _LatestJobCard({required this.request, required this.onTap});
 
@@ -209,7 +246,7 @@ class _LatestJobCard extends StatelessWidget {
                 height: 92,
                 clipBehavior: Clip.antiAlias,
                 decoration: const BoxDecoration(shape: BoxShape.circle),
-                child: AppImage(path: r.space.photos.first, cacheWidth: 300),
+                child: _jobPhoto(r, size: 92, cacheWidth: 300),
               ),
               const SizedBox(width: 16),
               Expanded(
@@ -220,9 +257,11 @@ class _LatestJobCard extends StatelessWidget {
                         style: AppText.heading.copyWith(color: Colors.white)),
                     const SizedBox(height: 6),
                     Text('Horario: ${Fmt.time(start)} – ${Fmt.time(end)}',
-                        style: AppText.bodyStrong.copyWith(color: AppColors.ice)),
+                        style:
+                            AppText.bodyStrong.copyWith(color: AppColors.ice)),
                     Text(r.client.shortName,
-                        style: AppText.caption.copyWith(color: AppColors.frost)),
+                        style:
+                            AppText.caption.copyWith(color: AppColors.frost)),
                   ],
                 ),
               ),
@@ -240,7 +279,8 @@ class _LatestJobCard extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text('Servicio: ${r.cleaningType}', style: AppText.bodyStrong),
-                Text('Fecha: ${Fmt.date(r.scheduledAt)}', style: AppText.bodyStrong),
+                Text('Fecha: ${Fmt.date(r.scheduledAt)}',
+                    style: AppText.bodyStrong),
                 Text('Precio: ${Fmt.money(r.agreedPrice ?? 0)} MXN',
                     style: AppText.bodyStrong),
               ],
@@ -274,7 +314,7 @@ class _PastJobTile extends StatelessWidget {
               child: SizedBox(
                 width: 54,
                 height: 54,
-                child: AppImage(path: r.space.photos.first, cacheWidth: 200),
+                child: _jobPhoto(r, size: 54, cacheWidth: 200),
               ),
             ),
             const SizedBox(width: 12),
@@ -306,7 +346,8 @@ class _PastJobTile extends StatelessWidget {
                 shape: const StadiumBorder(),
                 padding: const EdgeInsets.symmetric(horizontal: 12),
                 minimumSize: const Size(0, 36),
-                textStyle: AppText.caption.copyWith(fontWeight: FontWeight.w700),
+                textStyle:
+                    AppText.caption.copyWith(fontWeight: FontWeight.w700),
               ),
               child: Text(rated ? 'Ver calificación' : 'Calificar'),
             ),

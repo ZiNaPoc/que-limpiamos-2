@@ -1,24 +1,30 @@
 import 'api_client.dart';
 import '../screens/service_request_data.dart';
+import 'package:flutter/foundation.dart';
 
-// ════════════════════════════════════════════════════════════════════
-// Ciclo de las solicitudes sin dinero — audiencia CLIENTE (docs/backend/25 v2).
-//   GET  /api/cliente/catalogo                    servicios, áreas y extras con sus ids
-//   POST /api/cliente/cotizaciones                precio y duración del SERVIDOR (no crea nada)
-//   POST /api/cliente/solicitudes                 crear (INE verificada; invitación o bolsa)
-//   GET  /api/cliente/solicitudes/:id             detalle con las acciones permitidas
-//   POST /api/cliente/solicitudes/:id/bolsa · /invitaciones · /cancelar · /confirmar
-//   GET  /api/cliente/solicitudes/:id/evidencias/:evidenciaId   URL temporal (60 s)
-//   GET|POST /api/cliente/inmuebles · PATCH|DELETE /api/cliente/inmuebles/:id
-//   GET  /api/cliente/notificaciones · POST /notificaciones/:id/leida · /notificaciones/leidas
-// El precio SIEMPRE lo calcula el servidor (D4). Pago solo en efectivo (D50). Sin chat.
-// ════════════════════════════════════════════════════════════════════
+class ServicioCatalogo {
+  const ServicioCatalogo({
+    required this.id,
+    required this.nombre,
+    required this.descripcion,
+    required this.precioBase,
+  });
 
-/// Catálogo real (ids del servidor). La app conserva sus fotos y textos; aquí solo se
-/// traducen los nombres a ids.
+  final int id;
+  final String nombre;
+  final String descripcion;
+
+  /// Precio base en MXN, sin decimales.
+  final int precioBase;
+}
+
 class Catalogo {
-  Catalogo._(this.servicios, this.areas, this.extras);
+  Catalogo._(this.serviciosDetalle, this.servicios, this.areas, this.extras);
 
+  /// Lista completa, en el orden que manda el backend.
+  final List<ServicioCatalogo> serviciosDetalle;
+
+  /// nombre -> id
   final Map<String, int> servicios;
   final Map<String, int> areas;
   final Map<String, int> extras;
@@ -27,14 +33,49 @@ class Catalogo {
 
   static Future<Catalogo> obtener({bool recargar = false}) async {
     if (_cache != null && !recargar) return _cache!;
-    final d = await ApiClient.get('/api/cliente/catalogo') as Map<String, dynamic>;
-    Map<String, int> mapa(String clave) => {for (final x in d[clave] as List) (x as Map<String, dynamic>)['nombre'] as String: x['id'] as int};
-    return _cache = Catalogo._(mapa('servicios'), mapa('areas'), mapa('extras'));
+
+    debugPrint('[Catalogo] GET ${ApiClient.baseUrl}/api/cliente/catalogo');
+    final d =
+        await ApiClient.get('/api/cliente/catalogo') as Map<String, dynamic>;
+
+    final crudos = d['servicios'] as List;
+    debugPrint('[Catalogo] Respuesta: ${crudos.length} servicio(s), '
+        '${(d['areas'] as List).length} área(s), '
+        '${(d['extras'] as List).length} extra(s)');
+    if (crudos.isNotEmpty) {
+      debugPrint('[Catalogo] JSON del 1er servicio: ${crudos.first}');
+    }
+
+    Map<String, int> mapa(String clave) => {
+          for (final x in d[clave] as List)
+            (x as Map<String, dynamic>)['nombre'] as String: x['id'] as int
+        };
+
+    final detalle = <ServicioCatalogo>[];
+    for (final x in crudos) {
+      try {
+        final m = x as Map<String, dynamic>;
+        detalle.add(ServicioCatalogo(
+          id: m['id'] as int,
+          nombre: m['nombre'] as String,
+          descripcion: (m['descripcion'] as String?) ?? '',
+          // Ajusta la clave si el backend la manda con otro nombre.
+          precioBase: ((m['precioBase'] ?? m['precio']) as num?)?.round() ?? 0,
+        ));
+      } catch (e) {
+        debugPrint('[Catalogo] ❌ Servicio con formato inesperado, se omite: '
+            '$x -> $e');
+      }
+    }
+
+    return _cache =
+        Catalogo._(detalle, mapa('servicios'), mapa('areas'), mapa('extras'));
   }
 
   int servicioId(String nombre) {
     final id = servicios[nombre];
-    if (id == null) throw ApiException('El servicio «$nombre» no está disponible por ahora.');
+    if (id == null)
+      throw ApiException('El servicio «$nombre» no está disponible por ahora.');
     return id;
   }
 }
@@ -43,13 +84,20 @@ class Catalogo {
 Future<Map<String, dynamic>> _pedido(ServiceRequestData req) async {
   final cat = await Catalogo.obtener();
   final fecha = req.scheduledAt;
-  if (fecha == null) throw ApiException('Falta elegir la fecha y la hora del servicio.');
+  if (fecha == null)
+    throw ApiException('Falta elegir la fecha y la hora del servicio.');
   final p = req.property;
   return {
     'servicioId': cat.servicioId(req.serviceTitle),
     'fechaProgramada': fecha.toUtc().toIso8601String(),
-    'areaIds': [for (final a in req.areas) if (cat.areas[a] != null) cat.areas[a]!],
-    'extraIds': [for (final e in req.extras) if (cat.extras[e] != null) cat.extras[e]!],
+    'areaIds': [
+      for (final a in req.areas)
+        if (cat.areas[a] != null) cat.areas[a]!
+    ],
+    'extraIds': [
+      for (final e in req.extras)
+        if (cat.extras[e] != null) cat.extras[e]!
+    ],
     if (req.notes.trim().isNotEmpty) 'notas': req.notes.trim(),
     if (p.inmuebleId != null)
       'inmuebleId': p.inmuebleId
@@ -81,13 +129,11 @@ class Cotizacion {
   final DateTime finEstimado;
 }
 
-/// Foto de «terminado» que subió el colaborador.
 class FotoTerminado {
   FotoTerminado.fromJson(Map<String, dynamic> j) : id = j['id'] as int;
   final int id;
 }
 
-/// Detalle de una solicitud propia, con lo que el servidor permite hacer.
 class DetalleSolicitud {
   DetalleSolicitud.fromJson(Map<String, dynamic> j)
       : id = j['id'] as int,
@@ -95,29 +141,49 @@ class DetalleSolicitud {
         modo = j['modo'] as String,
         servicio = j['servicio'] as String,
         fechaProgramada = DateTime.parse(j['fechaProgramada'] as String),
-        finEstimado = j['finEstimado'] == null ? null : DateTime.parse(j['finEstimado'] as String),
+        finEstimado = j['finEstimado'] == null
+            ? null
+            : DateTime.parse(j['finEstimado'] as String),
         direccion = j['direccion'] as String,
-        inmuebleNombre = (j['inmueble'] as Map<String, dynamic>)['nombre'] as String?,
+        inmuebleNombre =
+            (j['inmueble'] as Map<String, dynamic>)['nombre'] as String?,
         precio = j['precio'] as num,
-        trabajadorNombre = (j['trabajador'] as Map<String, dynamic>?)?['nombre'] as String?,
+        trabajadorNombre =
+            (j['trabajador'] as Map<String, dynamic>?)?['nombre'] as String?,
         invitadoNombre = [
           for (final i in j['invitaciones'] as List)
-            if ((i as Map<String, dynamic>)['estado'] == 'PENDIENTE') (i['trabajador'] as Map<String, dynamic>)['nombre'] as String
+            if ((i as Map<String, dynamic>)['estado'] == 'PENDIENTE')
+              (i['trabajador'] as Map<String, dynamic>)['nombre'] as String
         ].firstOrNull,
-        rechazadaPor = (j['invitacionRechazada'] as Map<String, dynamic>?)?['trabajador'] as String?,
+        rechazadaPor = (j['invitacionRechazada']
+            as Map<String, dynamic>?)?['trabajador'] as String?,
         reporteEnRevision = j['reporteEnRevision'] as bool,
-        trabajadorTerminoEn = ((j['marcas'] as Map<String, dynamic>)['trabajadorTerminoEn']) == null ? null : DateTime.parse((j['marcas'] as Map<String, dynamic>)['trabajadorTerminoEn'] as String),
-        realizadoVia = (j['marcas'] as Map<String, dynamic>)['realizadoVia'] as String?,
-        fotos = [for (final f in j['fotosTerminado'] as List) FotoTerminado.fromJson(f as Map<String, dynamic>)],
-        puedeCancelar = (j['acciones'] as Map<String, dynamic>)['puedeCancelar'] as bool,
-        motivoNoCancelar = (j['acciones'] as Map<String, dynamic>)['motivoNoCancelar'] as String?,
-        puedeEnviarABolsa = (j['acciones'] as Map<String, dynamic>)['puedeEnviarABolsa'] as bool,
-        puedeInvitarOtro = (j['acciones'] as Map<String, dynamic>)['puedeInvitarOtro'] as bool,
-        puedeConfirmar = (j['acciones'] as Map<String, dynamic>)['puedeConfirmar'] as bool;
+        trabajadorTerminoEn =
+            ((j['marcas'] as Map<String, dynamic>)['trabajadorTerminoEn']) ==
+                    null
+                ? null
+                : DateTime.parse((j['marcas']
+                    as Map<String, dynamic>)['trabajadorTerminoEn'] as String),
+        realizadoVia =
+            (j['marcas'] as Map<String, dynamic>)['realizadoVia'] as String?,
+        fotos = [
+          for (final f in j['fotosTerminado'] as List)
+            FotoTerminado.fromJson(f as Map<String, dynamic>)
+        ],
+        puedeCancelar =
+            (j['acciones'] as Map<String, dynamic>)['puedeCancelar'] as bool,
+        motivoNoCancelar = (j['acciones']
+            as Map<String, dynamic>)['motivoNoCancelar'] as String?,
+        puedeEnviarABolsa = (j['acciones']
+            as Map<String, dynamic>)['puedeEnviarABolsa'] as bool,
+        puedeInvitarOtro =
+            (j['acciones'] as Map<String, dynamic>)['puedeInvitarOtro'] as bool,
+        puedeConfirmar =
+            (j['acciones'] as Map<String, dynamic>)['puedeConfirmar'] as bool;
 
   final int id;
   final String estado;
-  final String modo; // INVITACION | BOLSA
+  final String modo; 
   final String servicio;
   final DateTime fechaProgramada;
   final DateTime? finEstimado;
@@ -137,43 +203,52 @@ class DetalleSolicitud {
   final bool puedeInvitarOtro;
   final bool puedeConfirmar;
 
-  bool get activa => const ['PENDIENTE', 'CONFIRMADO', 'EN_PROCESO'].contains(estado);
+  bool get activa =>
+      const ['PENDIENTE', 'CONFIRMADO', 'EN_PROCESO'].contains(estado);
 }
 
 class CicloApi {
   CicloApi._();
 
   static Future<Cotizacion> cotizar(ServiceRequestData req) async {
-    final d = await ApiClient.post('/api/cliente/cotizaciones', await _pedido(req)) as Map<String, dynamic>;
+    final d =
+        await ApiClient.post('/api/cliente/cotizaciones', await _pedido(req))
+            as Map<String, dynamic>;
     return Cotizacion.fromJson(d['cotizacion'] as Map<String, dynamic>);
   }
 
-  /// Crea la solicitud. Con colaborador elegido → invitación; sin él → bolsa.
   static Future<int> crear(ServiceRequestData req) async {
     final cuerpo = await _pedido(req);
     if (req.collaboratorId != null) cuerpo['trabajadorId'] = req.collaboratorId;
-    final d = await ApiClient.post('/api/cliente/solicitudes', cuerpo) as Map<String, dynamic>;
+    final d = await ApiClient.post('/api/cliente/solicitudes', cuerpo)
+        as Map<String, dynamic>;
     return (d['solicitud'] as Map<String, dynamic>)['id'] as int;
   }
 
   static Future<DetalleSolicitud> detalle(int id) async {
-    final d = await ApiClient.get('/api/cliente/solicitudes/$id') as Map<String, dynamic>;
+    final d = await ApiClient.get('/api/cliente/solicitudes/$id')
+        as Map<String, dynamic>;
     return DetalleSolicitud.fromJson(d['solicitud'] as Map<String, dynamic>);
   }
 
-  static Future<void> enviarABolsa(int id) => ApiClient.post('/api/cliente/solicitudes/$id/bolsa');
-  static Future<void> invitar(int id, int trabajadorId) => ApiClient.post('/api/cliente/solicitudes/$id/invitaciones', {'trabajadorId': trabajadorId});
-  static Future<void> cancelar(int id, {String? motivo}) => ApiClient.post('/api/cliente/solicitudes/$id/cancelar', {if (motivo != null && motivo.isNotEmpty) 'motivo': motivo});
-  static Future<void> confirmar(int id) => ApiClient.post('/api/cliente/solicitudes/$id/confirmar');
+  static Future<void> enviarABolsa(int id) =>
+      ApiClient.post('/api/cliente/solicitudes/$id/bolsa');
+  static Future<void> invitar(int id, int trabajadorId) => ApiClient.post(
+      '/api/cliente/solicitudes/$id/invitaciones',
+      {'trabajadorId': trabajadorId});
+  static Future<void> cancelar(int id, {String? motivo}) => ApiClient.post(
+      '/api/cliente/solicitudes/$id/cancelar',
+      {if (motivo != null && motivo.isNotEmpty) 'motivo': motivo});
+  static Future<void> confirmar(int id) =>
+      ApiClient.post('/api/cliente/solicitudes/$id/confirmar');
 
-  /// URL absoluta y temporal de una foto de «terminado».
   static Future<String> urlFoto(int id, int fotoId) async {
-    final d = await ApiClient.get('/api/cliente/solicitudes/$id/evidencias/$fotoId') as Map<String, dynamic>;
+    final d =
+        await ApiClient.get('/api/cliente/solicitudes/$id/evidencias/$fotoId')
+            as Map<String, dynamic>;
     return '${ApiClient.baseUrl}${d['url']}';
   }
 }
-
-// ── Mis inmuebles ──
 
 class Inmueble {
   Inmueble.fromJson(Map<String, dynamic> j)
@@ -188,25 +263,33 @@ class Inmueble {
 
   final int id;
   final String nombre;
-  final String tipo; // CASA | OFICINA | DEPARTAMENTO
+  final String tipo; 
   final String direccion;
   final int habitaciones;
   final int banos;
   final int mediosBanos;
   final int pisos;
 
-  /// Nombre del tipo como lo muestra la app ('Casa', 'Oficina', 'Departamento').
-  String get tipoApp => switch (tipo) { 'OFICINA' => 'Oficina', 'DEPARTAMENTO' => 'Departamento', _ => 'Casa' };
+  String get tipoApp => switch (tipo) {
+        'OFICINA' => 'Oficina',
+        'DEPARTAMENTO' => 'Departamento',
+        _ => 'Casa'
+      };
 
-  String get resumen => '$tipoApp · $habitaciones hab. · $banos baño${banos == 1 ? '' : 's'}${mediosBanos > 0 ? ' · $mediosBanos medio${mediosBanos == 1 ? '' : 's'}' : ''} · $pisos nivel${pisos == 1 ? '' : 'es'}';
+  String get resumen =>
+      '$tipoApp · $habitaciones hab. · $banos baño${banos == 1 ? '' : 's'}${mediosBanos > 0 ? ' · $mediosBanos medio${mediosBanos == 1 ? '' : 's'}' : ''} · $pisos nivel${pisos == 1 ? '' : 'es'}';
 }
 
 class InmueblesApi {
   InmueblesApi._();
 
   static Future<List<Inmueble>> listar() async {
-    final d = await ApiClient.get('/api/cliente/inmuebles') as Map<String, dynamic>;
-    return [for (final i in d['inmuebles'] as List) Inmueble.fromJson(i as Map<String, dynamic>)];
+    final d =
+        await ApiClient.get('/api/cliente/inmuebles') as Map<String, dynamic>;
+    return [
+      for (final i in d['inmuebles'] as List)
+        Inmueble.fromJson(i as Map<String, dynamic>)
+    ];
   }
 
   static Map<String, dynamic> _cuerpo(String nombre, PropertyData p) => {
@@ -220,20 +303,21 @@ class InmueblesApi {
       };
 
   static Future<Inmueble> crear(String nombre, PropertyData p) async {
-    final d = await ApiClient.post('/api/cliente/inmuebles', _cuerpo(nombre, p)) as Map<String, dynamic>;
+    final d = await ApiClient.post('/api/cliente/inmuebles', _cuerpo(nombre, p))
+        as Map<String, dynamic>;
     return Inmueble.fromJson(d['inmueble'] as Map<String, dynamic>);
   }
 
   static Future<Inmueble> editar(int id, String nombre, PropertyData p) async {
-    final d = await ApiClient.patch('/api/cliente/inmuebles/$id', _cuerpo(nombre, p)) as Map<String, dynamic>;
+    final d =
+        await ApiClient.patch('/api/cliente/inmuebles/$id', _cuerpo(nombre, p))
+            as Map<String, dynamic>;
     return Inmueble.fromJson(d['inmueble'] as Map<String, dynamic>);
   }
 
-  /// Eliminar = archivar: las solicitudes anteriores conservan su copia.
-  static Future<void> eliminar(int id) => ApiClient.delete('/api/cliente/inmuebles/$id');
+  static Future<void> eliminar(int id) =>
+      ApiClient.delete('/api/cliente/inmuebles/$id');
 }
-
-// ── Avisos ──
 
 class Notificacion {
   Notificacion.fromJson(Map<String, dynamic> j)
@@ -258,19 +342,28 @@ class NotificacionesApi {
   NotificacionesApi._();
 
   static Future<(int, List<Notificacion>)> listar() async {
-    final d = await ApiClient.get('/api/cliente/notificaciones') as Map<String, dynamic>;
-    return (d['noLeidas'] as int, [for (final n in d['notificaciones'] as List) Notificacion.fromJson(n as Map<String, dynamic>)]);
+    final d = await ApiClient.get('/api/cliente/notificaciones')
+        as Map<String, dynamic>;
+    return (
+      d['noLeidas'] as int,
+      [
+        for (final n in d['notificaciones'] as List)
+          Notificacion.fromJson(n as Map<String, dynamic>)
+      ]
+    );
   }
 
-  static Future<void> marcarLeida(int id) => ApiClient.post('/api/cliente/notificaciones/$id/leida');
-  static Future<void> marcarTodas() => ApiClient.post('/api/cliente/notificaciones/leidas');
+  static Future<void> marcarLeida(int id) =>
+      ApiClient.post('/api/cliente/notificaciones/$id/leida');
+  static Future<void> marcarTodas() =>
+      ApiClient.post('/api/cliente/notificaciones/leidas');
 }
 
-/// Mensaje claro para los errores del ciclo (el servidor ya manda el texto; aquí solo se aclaran algunos).
 String mensajeDelCiclo(Object e) {
   if (e is ApiException) {
     return switch (e.codigo) {
-      'IDENTIDAD_NO_VERIFICADA' => 'Para enviar una solicitud necesitas tener tu identidad (INE) aprobada.',
+      'IDENTIDAD_NO_VERIFICADA' =>
+        'Para enviar una solicitud necesitas tener tu identidad (INE) aprobada.',
       'CANCELACION_NO_DISPONIBLE' => e.message,
       _ => e.message,
     };

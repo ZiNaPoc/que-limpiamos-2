@@ -13,7 +13,7 @@ class AppSpacing {
 
   /// Margen horizontal de pantalla (se reduce en teléfonos compactos).
   static double screen(BuildContext context) =>
-      MediaQuery.sizeOf(context).width < 360 ? 16 : 22;
+      MediaQuery.sizeOf(context).width < 360 ? 18 : 24;
 }
 
 class AppRadius {

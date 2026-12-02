@@ -88,7 +88,7 @@ class RequestsScreen extends StatelessWidget {
                       ),
                     ],
                   ),
-                  const SizedBox(height: 14),
+                  const SizedBox(height: 16),
                   ChoiceChips<RequestFilter>(
                     options: RequestFilter.values,
                     selected: filter,
@@ -96,7 +96,7 @@ class RequestsScreen extends StatelessWidget {
                     countOf: (f) => _countFor(state, f),
                     onSelected: (f) => filterNotifier.value = f,
                   ),
-                  const SizedBox(height: 14),
+                  const SizedBox(height: 16),
                   if (!state.isOnline)
                     Padding(
                       padding: const EdgeInsets.only(bottom: 12),

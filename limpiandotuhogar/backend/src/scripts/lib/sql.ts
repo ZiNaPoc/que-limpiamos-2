@@ -1,8 +1,4 @@
-/**
- * Divide un archivo .sql en sentencias. Respeta cadenas ('…', "…", `…`) con escapes,
- * elimina comentarios de línea (-- …) y CONSERVA los comentarios de bloque, porque
- * los de la forma /*T! … *\/ o /*! … *\/ son ejecutables en TiDB/MySQL.
- */
+//SIRVE PARA DIVIDIR LAS SENTENCIAS EN EL RESTORE.SQL
 export function dividirSentencias(texto: string): string[] {
   const sentencias: string[] = [];
   let actual = "";

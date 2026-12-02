@@ -9,6 +9,7 @@ import '../widgets/flow_widgets.dart';
 import 'collaborators_screen.dart';
 import 'cotizacion_screen.dart';
 import 'service_request_data.dart';
+import '../widgets/calendar_dialog.dart';
 
 /// Tarjeta modal: horario/fecha y, después, cómo elegir colaborador.
 /// Se muestra con `showAppDialog`.
@@ -71,6 +72,7 @@ class _ScheduleDialogState extends State<ScheduleDialog> {
       context: context,
       initialTime: time ?? const TimeOfDay(hour: 9, minute: 0),
       helpText: 'Horario de tu limpieza',
+      initialEntryMode: TimePickerEntryMode.inputOnly,
     );
     if (picked != null && mounted) {
       setState(() {
@@ -81,14 +83,7 @@ class _ScheduleDialogState extends State<ScheduleDialog> {
   }
 
   Future<void> _pickDate() async {
-    final hoy = DateTime.now();
-    final picked = await showDatePicker(
-      context: context,
-      initialDate: date ?? hoy,
-      firstDate: hoy,
-      lastDate: hoy.add(const Duration(days: 365)),
-      helpText: 'Fecha de tu limpieza',
-    );
+    final picked = await showCalendarDialog(context, inicial: date);
     if (picked != null && mounted) {
       setState(() {
         date = picked;
