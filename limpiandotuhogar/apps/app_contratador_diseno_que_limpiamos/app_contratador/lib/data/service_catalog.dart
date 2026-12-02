@@ -1,5 +1,7 @@
-/// Tipos de limpieza que ofrece la app (mismos títulos, descripciones y
-/// precios base que antes; las fotos ahora viven en assets).
+import 'package:flutter/foundation.dart';
+
+import '../services/ciclo_api.dart';
+
 class CleaningService {
   const CleaningService({
     required this.title,
@@ -10,14 +12,9 @@ class CleaningService {
 
   final String title;
   final String description;
-
-  /// Precio base en MXN (ej. 400).
   final int basePrice;
-
-  /// Ruta de la foto: un asset (`assets/...`) o una URL (`https://...`).
   final String image;
 
-  /// Texto que se muestra en tarjetas y en el flujo: «Desde $400».
   String get price => 'Desde ${money(basePrice)}';
 }
 
@@ -25,8 +22,9 @@ class ServiceCatalog {
   ServiceCatalog._();
 
   static const String _img = 'assets/images/spaces';
+  static const String _imagenPorDefecto = '$_img/sala.jpg';
 
-  static const List<CleaningService> services = [
+  static const List<CleaningService> _locales = [
     CleaningService(
       title: 'Limpieza regular',
       description:
@@ -49,14 +47,85 @@ class ServiceCatalog {
     ),
   ];
 
-  /// Orden de «Paquetes más populares» en Inicio.
-  static List<CleaningService> get popular => [
-        services[1], // profunda
-        services[0], // regular
-        services[2], // post-obra
-      ];
+  static List<CleaningService> services = _locales;
 
-  /// Búsqueda sin acentos ni mayúsculas por título o descripción.
+  static String _imagen(String title, String? url) {
+    if (url != null && url.trim().isNotEmpty) return url;
+    for (final s in _locales) {
+      if (_normalize(s.title) == _normalize(title)) return s.image;
+    }
+    return _imagenPorDefecto;
+  }
+
+  static CleaningService desdeApi({
+    required String title,
+    required String description,
+    required int basePrice,
+    String? imageUrl,
+  }) =>
+      CleaningService(
+        title: title,
+        description: description,
+        basePrice: basePrice,
+        image: _imagen(title, imageUrl),
+      );
+
+  static List<CleaningService> _mapear(Catalogo cat) {
+    final lista = <CleaningService>[];
+    for (final s in cat.serviciosDetalle) {
+      try {
+        if (s.precioBase == 0) {
+          debugPrint('[ServiceCatalog]  "${s.nombre}" llegó con precio 0: ');
+        }
+        if (s.descripcion.isEmpty) {
+          debugPrint(
+              '[ServiceCatalog]  "${s.nombre}" llegó sin descripción.');
+        }
+        lista.add(desdeApi(
+          title: s.nombre,
+          description: s.descripcion,
+          basePrice: s.precioBase,
+        ));
+      } catch (e) {
+        debugPrint('[ServiceCatalog]  No se pudo convertir "${s.nombre}": $e');
+      }
+    }
+    return lista;
+  }
+
+  static Future<List<CleaningService>> cargar() async {
+    debugPrint('[ServiceCatalog] Cargando catálogo del backend…');
+    try {
+      final cat = await Catalogo.obtener(recargar: true);
+      debugPrint('[ServiceCatalog] Backend devolvió '
+          '${cat.serviciosDetalle.length} servicio(s): '
+          '${cat.serviciosDetalle.map((s) => s.nombre).join(', ')}');
+      services = _mapear(cat);
+      debugPrint(
+          '[ServiceCatalog] Servicios en pantalla: ${services.length}');
+      return services;
+    } catch (e, st) {
+      debugPrint('[ServiceCatalog] Falló la carga: $e\n$st');
+      rethrow;
+    }
+  }
+
+  static List<CleaningService> get popular {
+    const orden = [
+      'Limpieza profunda',
+      'Limpieza regular',
+      'Limpieza post-obra',
+    ];
+    final primeros = <CleaningService>[];
+    for (final t in orden) {
+      for (final s in services) {
+        if (_normalize(s.title) == _normalize(t)) primeros.add(s);
+      }
+    }
+    final resto = services.where((s) => !primeros.contains(s));
+    return [...primeros, ...resto];
+  }
+
   static List<CleaningService> search(String query) {
     final q = _normalize(query.trim());
     if (q.isEmpty) return const [];
@@ -79,7 +148,6 @@ class ServiceCatalog {
   }
 }
 
-/// $1,250 (sin decimales).
 String money(int amount) {
   final digits = amount.abs().toString();
   final b = StringBuffer();

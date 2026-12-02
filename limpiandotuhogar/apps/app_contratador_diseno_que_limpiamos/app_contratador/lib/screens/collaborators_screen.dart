@@ -27,7 +27,6 @@ class Collaborator {
     this.cantidadResenas = 0,
   });
 
-  /// Trabajador real de GET /api/cliente/trabajadores (activo y verificado).
   factory Collaborator.desdeApi(TrabajadorSeleccionable t) => Collaborator(
         id: t.id,
         nombre: t.nombre,
@@ -38,12 +37,11 @@ class Collaborator {
 
   final int? id;
   final String nombre;
-  final int? inicio; // hora de entrada (24 h); null si el backend no la da
-  final int? fin; // hora de salida (24 h)
+  final int? inicio;
+  final int? fin;
   final String? dias;
   final List<String> especialidades;
 
-  /// Promedio de reseñas válidas (null = sin calificaciones).
   final double? promedio;
   final int cantidadResenas;
 
@@ -55,16 +53,16 @@ class Collaborator {
     return '$h12:00$periodo';
   }
 
-  String get horario => tieneHorario ? '${_hora(inicio!)}-${_hora(fin!)}' : 'Se confirma al solicitar';
+  String get horario => tieneHorario
+      ? '${_hora(inicio!)}-${_hora(fin!)}'
+      : 'Se confirma al solicitar';
 
-  /// «AL» para «Ana López».
   String get iniciales {
     final partes =
         nombre.trim().split(RegExp(r'\s+')).where((p) => p.isNotEmpty);
     return partes.take(2).map((p) => p[0].toUpperCase()).join();
   }
 
-  /// Semilla estable para la forma y el color del avatar.
   int get seed => nombre.codeUnits.fold<int>(0, (a, b) => a + b);
 }
 
@@ -92,19 +90,30 @@ class _CollaboratorsScreenState extends State<CollaboratorsScreen> {
   Future<void> _cargar() async {
     setState(() => _error = null);
     try {
-      // Elegibles para ESTE servicio y ESTA fecha (especialidades y sin traslapes).
       final cat = await Catalogo.obtener();
-      final lista = await HistorialApi.trabajadores(servicioId: cat.servicioId(widget.request.serviceTitle), fecha: widget.request.scheduledAt);
-      if (mounted) setState(() => colaboradores = lista.map(Collaborator.desdeApi).toList());
+      final sid = cat.servicioId(widget.request.serviceTitle);
+      debugPrint(
+          'COLAB -> titulo="${widget.request.serviceTitle}" servicioId=$sid fecha=${widget.request.scheduledAt}');
+
+      final lista = await HistorialApi.trabajadores(
+          servicioId: sid, fecha: widget.request.scheduledAt);
+      debugPrint(
+          'COLAB -> llegaron ${lista.length}: ${lista.map((t) => '${t.id}:${t.nombre}').join(', ')}');
+
+      if (mounted) {
+        setState(
+            () => colaboradores = lista.map(Collaborator.desdeApi).toList());
+      }
     } catch (e) {
+      debugPrint('COLAB -> ERROR $e');
       if (mounted) setState(() => _error = mensajeDeError(e));
     }
   }
 
   String filtro = filtros.first;
 
-  /// El filtro por horario solo aplica si el backend entrega horarios (hoy no).
-  bool get _hayHorarios => (colaboradores ?? const []).any((c) => c.tieneHorario);
+  bool get _hayHorarios =>
+      (colaboradores ?? const []).any((c) => c.tieneHorario);
 
   List<Collaborator> get _visibles {
     final todos = colaboradores ?? const <Collaborator>[];
@@ -161,8 +170,15 @@ class _CollaboratorsScreenState extends State<CollaboratorsScreen> {
               ),
               const SizedBox(height: 16),
             ],
-            if (_error != null) NoticeBox.error(message: _error!, action: AppLinkButton(label: 'Reintentar', onPressed: _cargar)),
-            if (colaboradores == null && _error == null) const Padding(padding: EdgeInsets.all(32), child: Center(child: CircularProgressIndicator())),
+            if (_error != null)
+              NoticeBox.error(
+                  message: _error!,
+                  action:
+                      AppLinkButton(label: 'Reintentar', onPressed: _cargar)),
+            if (colaboradores == null && _error == null)
+              const Padding(
+                  padding: EdgeInsets.all(32),
+                  child: Center(child: CircularProgressIndicator())),
             AnimatedSwitcher(
               duration: AppDurations.medium,
               child: Column(
@@ -172,7 +188,8 @@ class _CollaboratorsScreenState extends State<CollaboratorsScreen> {
                     const EmptyState(
                       icon: Icons.person_search_outlined,
                       title: 'No hay colaboradores disponibles',
-                      message: 'Por ahora no hay colaboradores verificados. Puedes elegir la asignación automática.',
+                      message:
+                          'Por ahora no hay colaboradores verificados. Puedes elegir la asignación automática.',
                     ),
                   for (var i = 0; i < visibles.length; i++)
                     Padding(
@@ -221,17 +238,28 @@ class _CollaboratorCard extends StatelessWidget {
                     overflow: TextOverflow.ellipsis,
                     style: AppText.heading),
                 const SizedBox(height: 4),
-                EstrellasDeColaborador(promedio: c.promedio, cantidad: c.cantidadResenas),
+                EstrellasDeColaborador(
+                    promedio: c.promedio, cantidad: c.cantidadResenas),
                 if (c.tieneHorario) ...[
                   const SizedBox(height: 2),
-                  Text('Horario: ${c.horario}', style: AppText.caption.copyWith(color: AppColors.inkSoft)),
+                  Text('Horario: ${c.horario}',
+                      style:
+                          AppText.caption.copyWith(color: AppColors.inkSoft)),
                 ],
                 if (c.dias != null) ...[
                   const SizedBox(height: 6),
-                  Pill(label: c.dias!, icon: Icons.event_available_outlined, background: AppColors.mint, foreground: AppColors.successFg, dense: true),
+                  Pill(
+                      label: c.dias!,
+                      icon: Icons.event_available_outlined,
+                      background: AppColors.mint,
+                      foreground: AppColors.successFg,
+                      dense: true),
                 ] else if (c.especialidades.isNotEmpty) ...[
                   const SizedBox(height: 6),
-                  Text(c.especialidades.join(' · '), maxLines: 1, overflow: TextOverflow.ellipsis, style: AppText.caption),
+                  Text(c.especialidades.join(' · '),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppText.caption),
                 ],
               ],
             ),
@@ -244,9 +272,12 @@ class _CollaboratorCard extends StatelessWidget {
   }
 }
 
-/// Estrellas (escobas) con el promedio y la cantidad de reseñas; "Sin calificaciones" si no hay.
 class EstrellasDeColaborador extends StatelessWidget {
-  const EstrellasDeColaborador({super.key, required this.promedio, required this.cantidad, this.size = 16});
+  const EstrellasDeColaborador(
+      {super.key,
+      required this.promedio,
+      required this.cantidad,
+      this.size = 16});
 
   final double? promedio;
   final int cantidad;
@@ -261,7 +292,8 @@ class EstrellasDeColaborador extends StatelessWidget {
       children: [
         BroomRating(value: p.round(), size: size),
         const SizedBox(width: 6),
-        Text('${p.toStringAsFixed(1)} ($cantidad)', style: AppText.caption.copyWith(color: AppColors.ink)),
+        Text('${p.toStringAsFixed(1)} ($cantidad)',
+            style: AppText.caption.copyWith(color: AppColors.ink)),
       ],
     );
   }
