@@ -278,6 +278,7 @@ class AppState extends ChangeNotifier {
     unawaited(_restoreAccepted());
     unawaited(_syncOnce());
     _timer = Timer.periodic(_pollEvery, (_) => unawaited(_syncOnce()));
+    unawaited(refreshRemotePreferences());
   }
 
   void _stopSync() {
@@ -1183,5 +1184,34 @@ class AppState extends ChangeNotifier {
   void deleteNotification(String id) {
     _notifications.removeWhere((n) => n.id == id);
     _commit();
+  }
+
+  Future<void> refreshRemotePreferences() async {
+    try {
+      final data = await AuthApi.preferencias();
+
+      final specialties =
+          (data['specialties'] as List).map((e) => e.toString()).toList();
+
+      final schedule = (data['schedule'] as List).map((e) {
+        final d = Map<String, dynamic>.from(e as Map);
+
+        return DaySchedule(
+          weekday: (d['weekday'] as num).toInt(),
+          enabled: d['enabled'] as bool,
+          startMinutes: (d['startMinutes'] as num).toInt(),
+          endMinutes: (d['endMinutes'] as num).toInt(),
+        );
+      }).toList();
+
+      _profile = _profile.copyWith(
+        specialties: specialties,
+        schedule: schedule,
+      );
+
+      _commit();
+    } catch (e) {
+      debugPrint('[sync] No se pudieron cargar las preferencias: $e');
+    }
   }
 }

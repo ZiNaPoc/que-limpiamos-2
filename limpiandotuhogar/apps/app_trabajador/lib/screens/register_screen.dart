@@ -94,90 +94,110 @@ class _RegisterScreenState extends State<RegisterScreen> {
   Future<void> _create() async {
     setState(() => _showStep2Errors = true);
     if (_step2Error != null) return;
+
     setState(() => _loading = true);
 
-    // 1) Crear la cuenta en el backend.
-    final ApiUser user;
     try {
+      // 1. Crear la cuenta y enviar las especialidades al backend.
       final sesion = await AuthApi.registro(
-        nombre: _name.text,
-        correo: _email.text,
-        telefono: _phone.text,
-        direccion: _address.text,
+        nombre: _name.text.trim(),
+        correo: _email.text.trim(),
+        telefono: _phone.text.trim(),
+        direccion: _address.text.trim(),
         password: _password.text,
+        especialidades: _specialties.toList(),
       );
+
       if (!mounted) return;
-      user = sesion.usuario;
+
+      final user = sesion.usuario;
+
+      // 2. Iniciar sesión con el token devuelto por el backend.
       await Session.instance.start(sesion);
       if (!mounted) return;
+
+      // 3. Mantener los datos locales de la app.
+      // La INE permanece local: no se modifica su manejo.
+      AppScope.read(context).register(
+        name: _name.text,
+        phone: _phone.text,
+        email: _email.text,
+        password: '',
+        ineFrontPath: _ineFront ?? '',
+        ineBackPath: _ineBack ?? '',
+        specialties: _specialties.toList(),
+      );
+
+      // 4. Vincular la cuenta remota.
+      AppScope.read(context).bindRemoteWorker(user.id);
+
+      final hasIne = _ineFront != null && _ineBack != null;
+
+      Haptics.success(context);
+      setState(() => _loading = false);
+
+      await showAppDialog<void>(
+        context,
+        dismissible: false,
+        builder: (ctx) => Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: 72,
+                height: 72,
+                decoration: const BoxDecoration(
+                  color: AppColors.mint,
+                  shape: BoxShape.circle,
+                ),
+                child: const Icon(
+                  Icons.verified_user_outlined,
+                  size: 36,
+                  color: AppColors.successFg,
+                ),
+              ),
+              const SizedBox(height: 14),
+              Text('¡Cuenta creada!', style: AppText.title),
+              const SizedBox(height: 6),
+              Text(
+                hasIne
+                    ? 'Tu INE quedó «En revisión». Mientras tanto ya puedes recibir solicitudes de clientes.'
+                    : 'Ya puedes recibir solicitudes de clientes. Puedes subir tu INE más adelante para verificar tu cuenta.',
+                style: AppText.body,
+                textAlign: TextAlign.center,
+              ),
+              const SizedBox(height: 18),
+              AppButton(
+                label: 'Comenzar',
+                onPressed: () => Navigator.of(ctx).pop(),
+              ),
+            ],
+          ),
+        ),
+      );
+
+      if (!mounted) return;
+      AppRoutes.resetTo(context, const MainShell());
     } on ApiException catch (e) {
       if (!mounted) return;
+
       setState(() {
         _loading = false;
-        // 409 = correo o teléfono repetido: regresamos al paso de datos.
         if (e.statusCode == 409) _step = 0;
       });
+
       showToast(context, e.message, error: true);
-      return;
+    } catch (e) {
+      if (!mounted) return;
+
+      setState(() => _loading = false);
+      showToast(
+        context,
+        'No se pudo crear la cuenta. Inténtalo nuevamente.',
+        error: true,
+      );
     }
-
-    // 2) INE y especialidades todavía no existen en la BD:
-    //    se siguen guardando localmente como antes.
-    //    La INE es opcional: si no se subió, se manda vacía.
-    AppScope.read(context).register(
-      name: _name.text,
-      phone: _phone.text,
-      email: _email.text,
-      // La contraseña vive solo en el backend (bcrypt): no se guarda en el teléfono.
-      password: '',
-      ineFrontPath: _ineFront ?? '',
-      ineBackPath: _ineBack ?? '',
-      specialties: _specialties.toList(),
-    );
-    // 3) Vincular la cuenta del backend y empezar a recibir solicitudes.
-    AppScope.read(context).bindRemoteWorker(user.id);
-
-    final hasIne = _ineFront != null && _ineBack != null;
-
-    Haptics.success(context);
-    setState(() => _loading = false);
-    await showAppDialog<void>(
-      context,
-      dismissible: false,
-      builder: (ctx) => Padding(
-        padding: const EdgeInsets.all(24),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Container(
-              width: 72,
-              height: 72,
-              decoration: const BoxDecoration(
-                  color: AppColors.mint, shape: BoxShape.circle),
-              child: const Icon(Icons.verified_user_outlined,
-                  size: 36, color: AppColors.successFg),
-            ),
-            const SizedBox(height: 14),
-            Text('¡Cuenta creada!', style: AppText.title),
-            const SizedBox(height: 6),
-            Text(
-              hasIne
-                  ? 'Tu INE quedó «En revisión». Mientras tanto ya puedes recibir solicitudes de clientes.'
-                  : 'Ya puedes recibir solicitudes de clientes. Puedes subir tu INE más adelante para verificar tu cuenta.',
-              style: AppText.body,
-              textAlign: TextAlign.center,
-            ),
-            const SizedBox(height: 18),
-            AppButton(
-              label: 'Comenzar',
-              onPressed: () => Navigator.of(ctx).pop(),
-            ),
-          ],
-        ),
-      ),
-    );
-    if (!mounted) return;
-    AppRoutes.resetTo(context, const MainShell());
   }
 
   @override

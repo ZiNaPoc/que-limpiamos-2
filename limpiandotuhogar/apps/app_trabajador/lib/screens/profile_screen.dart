@@ -6,7 +6,7 @@ import 'package:flutter/services.dart';
 import '../data/mock_data.dart';
 import '../models/worker_profile.dart';
 import '../navigation/app_routes.dart';
-import '../services/api_client.dart'; // NUEVO: AuthApi + ApiException
+import '../services/api_client.dart'; 
 import '../services/app_scope.dart';
 import '../services/app_state.dart';
 import '../services/formatters.dart';
@@ -120,8 +120,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
       return;
     }
     setState(() => _saving = true);
-    await Future<void>.delayed(const Duration(milliseconds: 600));
-    if (!mounted) return;
     final updated = state.profile.copyWith(
       firstName: _first.text.trim(),
       lastName: _last.text.trim(),
@@ -129,15 +127,35 @@ class _ProfileScreenState extends State<ProfileScreen> {
       phone: _phone.text.trim(),
       specialties: _specialties.toList(),
     );
-    _loaded = updated;
-    state.updateProfile(updated);
-    setState(() {
-      _saving = false;
-      _editingSpecialties = false;
-      _formVersion++;
-    });
-    Haptics.success(context);
-    showToast(context, 'Cambios guardados en este dispositivo.');
+
+    try {
+      await AuthApi.guardarPreferencias(
+        specialties: _specialties.toList(),
+        schedule: state.profile.schedule,
+      );
+
+      if (!mounted) return;
+
+      _loaded = updated;
+      state.updateProfile(updated);
+
+      setState(() {
+        _saving = false;
+        _editingSpecialties = false;
+        _formVersion++;
+      });
+
+      Haptics.success(context);
+      showToast(context, 'Cambios guardados.');
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      setState(() => _saving = false);
+      showToast(context, e.message, error: true);
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _saving = false);
+      showToast(context, 'No se pudieron guardar los cambios.', error: true);
+    }
   }
 
   /// CAMBIADO: ahora la foto SÍ se sube al backend (POST /api/trabajador/auth/foto).

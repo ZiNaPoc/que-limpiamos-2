@@ -6,12 +6,16 @@ import { recibirFotos } from "../../../shared/http/multipart";
 
 import {
   cambiarPassword,
+  guardarPreferencias,
+  listarEspecialidades,
   login,
   logout,
+  obtenerPreferencias,
   registro,
   subirFoto,
   yo,
 } from "./controller";
+
 import { requireTrabajador } from "./guard";
 
 /** /api/trabajador/auth */
@@ -34,10 +38,21 @@ trabajadorAuthRouter.post(
   recibirFotos({ cantidad: 1, bytesPorArchivo: 5_000_000 }),
   subirFoto,
 );
-trabajadorAuthRouter.post("/logout", requireTrabajador, logout);
-trabajadorAuthRouter.post(
-  "/cambiar-password",
-  limitePorIp(authConfig.limites.passwordPorIp),
+
+trabajadorAuthRouter.get(
+  "/especialidades",
   requireTrabajador,
-  cambiarPassword,
+  listarEspecialidades,
+);
+
+trabajadorAuthRouter.get(
+  "/preferencias",
+  requireTrabajador,
+  obtenerPreferencias,
+);
+
+trabajadorAuthRouter.put(
+  "/preferencias",
+  requireTrabajador,
+  guardarPreferencias,
 );

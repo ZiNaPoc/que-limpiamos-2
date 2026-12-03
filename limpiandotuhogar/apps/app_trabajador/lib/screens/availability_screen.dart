@@ -12,6 +12,7 @@ import '../widgets/buttons.dart';
 import '../widgets/common.dart';
 import '../widgets/screen_header.dart';
 import '../widgets/wave_background.dart';
+import '../services/api_client.dart';
 
 /// Disponibilidad: estado activo/inactivo y horario semanal.
 class AvailabilityScreen extends StatefulWidget {
@@ -107,21 +108,44 @@ class _AvailabilityScreenState extends State<AvailabilityScreen>
     final s = start.hour * 60 + start.minute;
     final e = end.hour * 60 + end.minute;
     if (e - s < 60) {
-      showToast(context, 'La hora de fin debe ser al menos 1 hora después del inicio.',
+      showToast(context,
+          'La hora de fin debe ser al menos 1 hora después del inicio.',
           error: true);
       return;
     }
     _update(day.copyWith(startMinutes: s, endMinutes: e, enabled: true));
   }
 
-  void _save() {
+  Future<void> _save() async {
     final state = AppScope.read(context);
+
     if (!_draft.any((d) => d.enabled)) {
       showToast(context, 'Activa al menos un día de trabajo.', error: true);
       return;
     }
-    state.updateSchedule(_draft);
-    showToast(context, 'Horario guardado.', icon: Icons.schedule_rounded);
+
+    try {
+      await AuthApi.guardarPreferencias(
+        specialties: state.profile.specialties,
+        schedule: _draft,
+      );
+
+      if (!mounted) return;
+
+      state.updateSchedule(_draft);
+
+      showToast(
+        context,
+        'Horario guardado.',
+        icon: Icons.schedule_rounded,
+      );
+    } on ApiException catch (e) {
+      if (mounted) showToast(context, e.message, error: true);
+    } catch (_) {
+      if (mounted) {
+        showToast(context, 'No se pudo guardar el horario.', error: true);
+      }
+    }
   }
 
   @override
@@ -174,7 +198,9 @@ class _AvailabilityScreenState extends State<AvailabilityScreen>
                             height: 18,
                             decoration: BoxDecoration(
                               shape: BoxShape.circle,
-                              color: online ? AppColors.successFg : AppColors.inkMuted,
+                              color: online
+                                  ? AppColors.successFg
+                                  : AppColors.inkMuted,
                               boxShadow: online
                                   ? [
                                       BoxShadow(
@@ -193,7 +219,10 @@ class _AvailabilityScreenState extends State<AvailabilityScreen>
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Text(online ? 'Estás disponible' : 'No estás disponible',
+                              Text(
+                                  online
+                                      ? 'Estás disponible'
+                                      : 'No estás disponible',
                                   style: AppText.heading),
                               Text(
                                 state.isNowWithinSchedule
@@ -238,8 +267,8 @@ class _AvailabilityScreenState extends State<AvailabilityScreen>
               const SizedBox(height: 18),
               SectionTitle('Horario semanal',
                   action: dirty ? 'Deshacer' : null,
-                  onAction: () => setState(
-                      () => _draft = List.of(state.profile.schedule))),
+                  onAction: () =>
+                      setState(() => _draft = List.of(state.profile.schedule))),
               Wrap(
                 spacing: 8,
                 runSpacing: 8,
@@ -286,7 +315,8 @@ class _AvailabilityScreenState extends State<AvailabilityScreen>
                           ),
                           Expanded(
                             child: TextButton(
-                              onPressed: day.enabled ? () => _editHours(day) : null,
+                              onPressed:
+                                  day.enabled ? () => _editHours(day) : null,
                               child: FittedBox(
                                 fit: BoxFit.scaleDown,
                                 child: Text(

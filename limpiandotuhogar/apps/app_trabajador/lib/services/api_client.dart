@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:http_parser/http_parser.dart';
+import '../models/worker_profile.dart';
 
 //PARA PODER MANDAR MENSAJES DE ERROR
 class ApiException implements Exception {
@@ -42,6 +43,8 @@ class ApiClient {
       _request('POST', path, body: body);
   static Future<dynamic> patch(String path, Map<String, dynamic> body) =>
       _request('PATCH', path, body: body);
+  static Future<dynamic> put(String path, Map<String, dynamic> body) =>
+      _request('PUT', path, body: body);
 
 //SUBE UNA FOTO COMO MULTIPART
   static Future<dynamic> subirFoto(String path, String archivo) async {
@@ -100,10 +103,10 @@ class ApiClient {
         'POST' =>
           http.post(uri, headers: headers, body: jsonEncode(body ?? {})),
         'PATCH' => http.patch(uri, headers: headers, body: jsonEncode(body)),
+        'PUT' => http.put(uri, headers: headers, body: jsonEncode(body)),
         _ => http.get(uri, headers: headers),
       })
           .timeout(_timeout);
-
       _log(
           '[api] ← ${response.statusCode} $method $path ${_short(_sinToken(response.body))}');
 
@@ -237,6 +240,7 @@ class AuthApi {
     required String telefono,
     required String direccion,
     required String password,
+    required List<String> especialidades,
   }) async {
     final data = await ApiClient.post('$_base/registro', {
       'nombre': nombre.trim(),
@@ -244,7 +248,9 @@ class AuthApi {
       'telefono': telefono.trim(),
       'direccion': direccion.trim(),
       'password': password,
+      'especialidades': especialidades,
     });
+
     return _sesion(data);
   }
 
@@ -262,5 +268,35 @@ class AuthApi {
 
   static Future<void> logout() async {
     await ApiClient.post('$_base/logout');
+  }
+
+  static Future<Map<String, dynamic>> preferencias() async {
+    final data = await ApiClient.get('$_base/preferencias');
+    return Map<String, dynamic>.from(data as Map);
+  }
+
+  static Future<void> guardarPreferencias({
+    required List<String> specialties,
+    required List<DaySchedule> schedule,
+  }) async {
+    await ApiClient.put('$_base/preferencias', {
+      'specialties': specialties,
+      'schedule': schedule
+          .map((d) => {
+                'weekday': d.weekday,
+                'enabled': d.enabled,
+                'startMinutes': d.startMinutes,
+                'endMinutes': d.endMinutes,
+              })
+          .toList(),
+    });
+  }
+
+  static Future<List<Map<String, dynamic>>> listarEspecialidades() async {
+    final data = await ApiClient.get('$_base/especialidades');
+
+    return (data['especialidades'] as List)
+        .map((item) => Map<String, dynamic>.from(item as Map))
+        .toList();
   }
 }
