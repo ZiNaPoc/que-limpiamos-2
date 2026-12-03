@@ -146,7 +146,8 @@ class SectionTitle extends StatelessWidget {
             TextButton(
               onPressed: onAction,
               child: Text(action!,
-                  style: AppText.label.copyWith(color: AppColors.primaryStrong)),
+                  style:
+                      AppText.label.copyWith(color: AppColors.primaryStrong)),
             ),
         ],
       ),
@@ -288,7 +289,8 @@ class NoticeBox extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(message,
-                    style: AppText.body.copyWith(color: foreground, height: 1.35)),
+                    style:
+                        AppText.body.copyWith(color: foreground, height: 1.35)),
                 if (action != null) action!,
               ],
             ),
@@ -337,18 +339,20 @@ class CounterRow extends StatelessWidget {
   }
 }
 
-/// Avatar circular: foto local, o iniciales sobre un tono de la paleta.
+/// Avatar circular: foto del servidor o local, o iniciales sobre un tono de la paleta.
 class AvatarCircle extends StatelessWidget {
   const AvatarCircle({
     super.key,
     this.initials = '',
     this.photoPath,
+    this.photoUrl,
     this.size = 48,
     this.background = AppColors.seafoam,
   });
 
   final String initials;
   final String? photoPath;
+  final String? photoUrl;
   final double size;
   final Color background;
 
@@ -364,19 +368,27 @@ class AvatarCircle extends StatelessWidget {
             ),
     );
     final path = photoPath;
+    final url = photoUrl;
     return Container(
       width: size,
       height: size,
       clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(color: background, shape: BoxShape.circle),
-      child: path == null
-          ? fallback
-          : Image.file(
-              File(path),
+      child: url != null
+          ? Image.network(
+              url,
               fit: BoxFit.cover,
               cacheWidth: (size * 3).round(),
               errorBuilder: (context, error, stack) => fallback,
-            ),
+            )
+          : path == null
+              ? fallback
+              : Image.file(
+                  File(path),
+                  fit: BoxFit.cover,
+                  cacheWidth: (size * 3).round(),
+                  errorBuilder: (context, error, stack) => fallback,
+                ),
     );
   }
 }
@@ -548,7 +560,8 @@ class ChoiceChips<T> extends StatelessWidget {
                   color: active ? AppColors.primaryStrong : Colors.white,
                   borderRadius: BorderRadius.circular(AppRadius.pill),
                   border: Border.all(
-                      color: active ? AppColors.primaryStrong : AppColors.border),
+                      color:
+                          active ? AppColors.primaryStrong : AppColors.border),
                 ),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,

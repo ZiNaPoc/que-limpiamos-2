@@ -45,7 +45,7 @@ class AvisosScreen extends StatefulWidget {
 
 //SE DECLARA PARA USARSE A LA HORA DE REINICAR LA CARGA
 class _AvisosScreenState extends State<AvisosScreen> {
-  static const Duration _pollEvery = Duration(seconds: 4);
+  static const Duration _pollEvery = Duration(seconds: 20);
 
   List<_Aviso> _avisos = const [];
   List<Notificacion> _notificaciones = const [];

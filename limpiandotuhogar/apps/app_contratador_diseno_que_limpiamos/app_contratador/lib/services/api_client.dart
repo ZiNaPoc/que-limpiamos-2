@@ -3,12 +3,14 @@ import 'dart:convert';
 
 import 'package:http/http.dart' as http;
 
-//DEFINE LA EXCEPCION DEL SERVIDOR PARA PODER DEVOLVER EL CODIGO DE ERROR Y ASI 
+//DEFINE LA EXCEPCION DEL SERVIDOR PARA PODER DEVOLVER EL CODIGO DE ERROR Y ASI
 class ApiException implements Exception {
-  ApiException(this.message, {this.statusCode, this.codigo});
+  ApiException(this.message,
+      {this.statusCode, this.codigo, this.esDeRed = false});
   final String message;
   final int? statusCode;
   final String? codigo;
+  final bool esDeRed;
   @override
   String toString() => message;
 }
@@ -22,7 +24,7 @@ class ApiClient {
   );
 
 //TIEMPO DE ESPERA MAXIMA PARA UNA PETICION, SI DURA MAS YA CONSIDERA ERROR UNU
-  static const Duration _timeout = Duration(seconds: 12);
+  static const Duration _timeout = Duration(seconds: 45);
 
 //DEFINE EL TOKEN DEL CLIENTE PARA LAS AUTORIZACIONES
   static String? token;
@@ -30,7 +32,15 @@ class ApiClient {
   static void Function()? onSesionVencida;
 
 //SE DEFINEN LOS METODOS UTILIZABLES POR EL USER
-  static Future<dynamic> get(String path) => _request('GET', path);
+  static Future<dynamic> get(String path) async {
+    try {
+      return await _request('GET', path);
+    } on ApiException catch (e) {
+      if (!e.esDeRed) rethrow;
+      return _request('GET', path); 
+    }
+  }
+
   static Future<dynamic> post(String path, [Map<String, dynamic>? body]) =>
       _request('POST', path, body: body);
   static Future<dynamic> patch(String path, Map<String, dynamic> body) =>
@@ -72,12 +82,8 @@ class ApiClient {
       }
 
       final message = decoded is Map
-      //INTENTA RECUPERAR EL MENSAJE DE ERROR
-          ? (
-            decoded['mensaje'] ?? 
-            decoded['error'] ?? 
-            decoded['message']
-            )
+          //INTENTA RECUPERAR EL MENSAJE DE ERROR
+          ? (decoded['mensaje'] ?? decoded['error'] ?? decoded['message'])
               ?.toString()
           : null;
       final codigo = decoded is Map ? decoded['codigo']?.toString() : null;
@@ -95,10 +101,11 @@ class ApiClient {
       //TIPOS DE ERRORES
     } on TimeoutException {
       //TIMEOUT
-      throw ApiException('El servidor tardó demasiado en responder.');
+      throw ApiException('El servidor tardó demasiado en responder.',
+          esDeRed: true);
     } on http.ClientException {
       //ERROR DE COMUNICACION
-      throw ApiException('No se pudo conectar con el servidor.');
+      throw ApiException('No se pudo conectar con el servidor.', esDeRed: true);
     } on FormatException {
       //ERRORES DE FORMATO
       throw ApiException('Respuesta inválida del servidor.');
@@ -140,7 +147,7 @@ typedef SesionIniciada = ({String token, ApiUser usuario});
 class AuthApi {
   AuthApi._();
 
-//OPERACIONES DE AUTENTICACION DEL CLIENTE 
+//OPERACIONES DE AUTENTICACION DEL CLIENTE
   static const _base = '/api/cliente/auth';
 
 //PARA NO REPETIR LO MISMO EN LOGIN Y SIGNUP
@@ -148,7 +155,6 @@ class AuthApi {
         token: data['token'] as String,
         usuario: ApiUser.fromJson(data['cliente'] as Map<String, dynamic>),
       );
-
 
   static Future<SesionIniciada> login({
     required String identificador,
@@ -193,4 +199,6 @@ class AuthApi {
   static Future<void> logout() async {
     await ApiClient.post('$_base/logout');
   }
+
 }
+

@@ -1,9 +1,17 @@
 import type { RequestHandler } from "express";
 
 import { authConfig } from "../../../config/auth";
+import {
+  guardarFotoPerfil,
+  urlDeFotoPerfil,
+} from "../../../dominio/foto-perfil";
 import { clavesDeIntento } from "../../../shared/auth/intentos";
 import { hashPassword, verificarPassword } from "../../../shared/auth/password";
-import { crearControlDeIntentos, exigirSinBloqueo } from "../../../shared/http/limites";
+import {
+  crearControlDeIntentos,
+  exigirSinBloqueo,
+} from "../../../shared/http/limites";
+import { fotosRecibidas } from "../../../shared/http/multipart";
 import { AppError } from "../../../shared/errors/AppError";
 import { campoDuplicado } from "../../../shared/errors/duplicados";
 import {
@@ -20,18 +28,29 @@ import { trabajadorActual } from "./guard";
 import { trabajadorAuthRepository as repo } from "./repository";
 import { emitirTokenTrabajador } from "./token";
 
-/** Bloqueo progresivo de esta audiencia (en memoria). */
-export const intentosTrabajador = crearControlDeIntentos(authConfig.limites.intentosGratis);
+export const intentosTrabajador = crearControlDeIntentos(
+  authConfig.limites.intentosGratis,
+);
 
-const CORREO_EN_USO = () => new AppError(409, "Ese correo ya está registrado", "CORREO_EN_USO");
-const TELEFONO_EN_USO = () => new AppError(409, "Ese teléfono ya está registrado", "TELEFONO_EN_USO");
+const CORREO_EN_USO = () =>
+  new AppError(409, "Ese correo ya está registrado", "CORREO_EN_USO");
+const TELEFONO_EN_USO = () =>
+  new AppError(409, "Ese teléfono ya está registrado", "TELEFONO_EN_USO");
 const CREDENCIALES_INVALIDAS = () =>
-  new AppError(401, "Correo, teléfono o contraseña incorrectos", "CREDENCIALES_INVALIDAS");
+  new AppError(
+    401,
+    "Correo, teléfono o contraseña incorrectos",
+    "CREDENCIALES_INVALIDAS",
+  );
 
-/**
- * POST /api/trabajador/auth/registro — el trabajador se registra solo (decisión v3). No recibe
- * trabajos hasta que el admin apruebe sus documentos (eso llega con el SQL 002 y la Fase 4).
- */
+//DTO DEL TRABAJADOR CON LA FOTO CONVERTIDA EN URL TEMPORAL
+async function conFoto(cuenta: Parameters<typeof aTrabajadorDto>[0]) {
+  return {
+    ...aTrabajadorDto(cuenta),
+    foto_url: await urlDeFotoPerfil(cuenta.foto_url),
+  };
+}
+
 export const registro: RequestHandler = async (req, res) => {
   const cuerpo = leerCuerpo(req.body);
   const datos = {
@@ -48,7 +67,12 @@ export const registro: RequestHandler = async (req, res) => {
   try {
     const password_hash = await hashPassword(password);
     const cuenta = await repo.crear({ ...datos, password_hash });
-    res.status(201).json({ token: emitirTokenTrabajador({ id: cuenta.id, password_hash }), trabajador: aTrabajadorDto(cuenta) });
+    res
+      .status(201)
+      .json({
+        token: emitirTokenTrabajador({ id: cuenta.id, password_hash }),
+        trabajador: aTrabajadorDto(cuenta),
+      });
   } catch (error) {
     const campo = campoDuplicado(error, ["correo", "telefono"] as const);
     if (campo === "correo") throw CORREO_EN_USO();
@@ -63,9 +87,16 @@ export const login: RequestHandler = async (req, res) => {
   const id = identificador(cuerpo);
   const password = passwordIngresada(cuerpo);
 
-  const cuenta = "correo" in id ? await repo.buscarPorCorreo(id.correo) : await repo.buscarPorTelefono(id.telefono);
+  const cuenta =
+    "correo" in id
+      ? await repo.buscarPorCorreo(id.correo)
+      : await repo.buscarPorTelefono(id.telefono);
   const hash = cuenta?.password_hash ?? null;
-  const claves = clavesDeIntento("trabajador", id, cuenta && hash ? cuenta.id : undefined);
+  const claves = clavesDeIntento(
+    "trabajador",
+    id,
+    cuenta && hash ? cuenta.id : undefined,
+  );
   exigirSinBloqueo(intentosTrabajador, claves, res);
   const passwordOk = await verificarPassword(password, hash);
   if (!cuenta || !hash || !passwordOk) {
@@ -74,12 +105,24 @@ export const login: RequestHandler = async (req, res) => {
   }
   intentosTrabajador.registrarExito(claves);
 
-  res.json({ token: emitirTokenTrabajador({ id: cuenta.id, password_hash: hash }), trabajador: aTrabajadorDto(cuenta) });
+  res.json({
+    token: emitirTokenTrabajador({ id: cuenta.id, password_hash: hash }),
+    trabajador: await conFoto(cuenta),
+  });
 };
 
 /** GET /api/trabajador/auth/me */
-export const yo: RequestHandler = (_req, res) => {
-  res.json({ trabajador: aTrabajadorDto(trabajadorActual(res)) });
+export const yo: RequestHandler = async (_req, res) => {
+  res.json({ trabajador: await conFoto(trabajadorActual(res)) });
+};
+
+/** POST /api/trabajador/auth/foto — sube o reemplaza la foto de perfil. */
+export const subirFoto: RequestHandler = async (req, res) => {
+  const cuenta = await guardarFotoPerfil(
+    trabajadorActual(res).id,
+    fotosRecibidas(req),
+  );
+  res.json({ trabajador: await conFoto(cuenta) });
 };
 
 /** POST /api/trabajador/auth/logout — token sin estado (D9-a): la app lo borra. */
@@ -98,7 +141,11 @@ export const cambiarPassword: RequestHandler = async (req, res) => {
 
   if (!(await verificarPassword(actual, cuenta.password_hash))) {
     intentosTrabajador.registrarFallo(claves);
-    throw new AppError(400, "La contraseña actual no es correcta", "PASSWORD_ACTUAL_INCORRECTA");
+    throw new AppError(
+      400,
+      "La contraseña actual no es correcta",
+      "PASSWORD_ACTUAL_INCORRECTA",
+    );
   }
   const password_hash = await hashPassword(nueva);
   await repo.actualizarPassword(cuenta.id, password_hash);

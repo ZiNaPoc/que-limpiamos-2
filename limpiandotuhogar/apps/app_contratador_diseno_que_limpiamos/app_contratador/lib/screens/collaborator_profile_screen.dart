@@ -30,7 +30,25 @@ class CollaboratorProfileScreen extends StatelessWidget {
     AppRoutes.push(
       context,
       CotizacionScreen(
-        request: request.copyWith(collaborator: collaborator.nombre, collaboratorId: collaborator.id),
+        request: request.copyWith(
+            collaborator: collaborator.nombre, collaboratorId: collaborator.id),
+      ),
+    );
+  }
+
+//FOTO DE PERFIL, SI NO HAY O FALLA SE MUESTRAN LAS INICIALES
+  Widget _avatar(Collaborator c) {
+    final iniciales =
+        BlobAvatar(seed: c.seed, initials: c.iniciales, size: 140);
+    final url = c.fotoUrl;
+    if (url == null) return iniciales;
+    return ClipOval(
+      child: Image.network(
+        url,
+        width: 140,
+        height: 140,
+        fit: BoxFit.cover,
+        errorBuilder: (context, error, stack) => iniciales,
       ),
     );
   }
@@ -52,8 +70,7 @@ class CollaboratorProfileScreen extends StatelessWidget {
             const SizedBox(height: 8),
             Center(
               child: FadeSlideIn(
-                child:
-                    BlobAvatar(seed: c.seed, initials: c.iniciales, size: 140),
+                child: _avatar(c),
               ),
             ),
             const SizedBox(height: 14),
@@ -85,42 +102,45 @@ class CollaboratorProfileScreen extends StatelessWidget {
 
             // RESEÑAS (anónimas: solo calificación, comentario y mes/año)
             if (c.id != null) ...[
-              FadeSlideIn(delay: FadeSlideIn.stagger(2), child: _ResenasDelColaborador(trabajadorId: c.id!)),
+              FadeSlideIn(
+                  delay: FadeSlideIn.stagger(2),
+                  child: _ResenasDelColaborador(trabajadorId: c.id!)),
               const SizedBox(height: 12),
             ],
 
             // HORARIOS
-            if (c.tieneHorario) FadeSlideIn(
-              delay: FadeSlideIn.stagger(2),
-              child: AppCard(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text('Horarios', style: AppText.heading),
-                    const SizedBox(height: 8),
-                    Row(
-                      children: [
-                        const Icon(Icons.event_available_outlined,
-                            size: 18, color: AppColors.primary),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: Text(
-                            c.dias ?? '',
+            if (c.tieneHorario)
+              FadeSlideIn(
+                delay: FadeSlideIn.stagger(2),
+                child: AppCard(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('Horarios', style: AppText.heading),
+                      const SizedBox(height: 8),
+                      Row(
+                        children: [
+                          const Icon(Icons.event_available_outlined,
+                              size: 18, color: AppColors.primary),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              c.dias ?? '',
+                              style: AppText.bodyStrong
+                                  .copyWith(color: AppColors.primaryStrong),
+                            ),
+                          ),
+                          Text(
+                            c.horario,
                             style: AppText.bodyStrong
                                 .copyWith(color: AppColors.primaryStrong),
                           ),
-                        ),
-                        Text(
-                          c.horario,
-                          style: AppText.bodyStrong
-                              .copyWith(color: AppColors.primaryStrong),
-                        ),
-                      ],
-                    ),
-                  ],
+                        ],
+                      ),
+                    ],
+                  ),
                 ),
               ),
-            ),
             const SizedBox(height: 24),
             AppButton(
               label: 'Enviar solicitud',
@@ -144,26 +164,45 @@ class _ResenasDelColaborador extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return AppCard(
-      child: FutureBuilder<({Reputacion reputacion, List<ResenaPublica> resenas})>(
+      child:
+          FutureBuilder<({Reputacion reputacion, List<ResenaPublica> resenas})>(
         future: ResenasApi.resenasDeTrabajador(trabajadorId),
         builder: (context, snap) {
-          final hijos = <Widget>[Text('Reseñas', style: AppText.heading), const SizedBox(height: 8)];
+          final hijos = <Widget>[
+            Text('Reseñas', style: AppText.heading),
+            const SizedBox(height: 8)
+          ];
           if (snap.hasError) {
-            hijos.add(Text('No se pudieron cargar las reseñas.', style: AppText.caption));
+            hijos.add(Text('No se pudieron cargar las reseñas.',
+                style: AppText.caption));
           } else if (!snap.hasData) {
-            hijos.add(const Center(child: Padding(padding: EdgeInsets.all(8), child: CircularProgressIndicator(strokeWidth: 2))));
+            hijos.add(const Center(
+                child: Padding(
+                    padding: EdgeInsets.all(8),
+                    child: CircularProgressIndicator(strokeWidth: 2))));
           } else {
             final d = snap.data!;
-            hijos.add(EstrellasDeColaborador(promedio: d.reputacion.promedio, cantidad: d.reputacion.cantidad, size: 20));
+            hijos.add(EstrellasDeColaborador(
+                promedio: d.reputacion.promedio,
+                cantidad: d.reputacion.cantidad,
+                size: 20));
             for (final r in d.resenas.take(5)) {
               hijos.addAll([
                 const Divider(height: 20),
-                Row(children: [BroomRating(value: r.puntuacion, size: 16), const Spacer(), Text('${kMeses[r.mes - 1]} ${r.anio}', style: AppText.caption)]),
-                if (r.comentario != null) Padding(padding: const EdgeInsets.only(top: 4), child: Text(r.comentario!, style: AppText.body)),
+                Row(children: [
+                  BroomRating(value: r.puntuacion, size: 16),
+                  const Spacer(),
+                  Text('${kMeses[r.mes - 1]} ${r.anio}', style: AppText.caption)
+                ]),
+                if (r.comentario != null)
+                  Padding(
+                      padding: const EdgeInsets.only(top: 4),
+                      child: Text(r.comentario!, style: AppText.body)),
               ]);
             }
           }
-          return Column(crossAxisAlignment: CrossAxisAlignment.start, children: hijos);
+          return Column(
+              crossAxisAlignment: CrossAxisAlignment.start, children: hijos);
         },
       ),
     );

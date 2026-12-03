@@ -3,6 +3,7 @@ import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
+import 'package:http_parser/http_parser.dart';
 
 //PARA PODER MANDAR MENSAJES DE ERROR
 class ApiException implements Exception {
@@ -42,6 +43,36 @@ class ApiClient {
   static Future<dynamic> patch(String path, Map<String, dynamic> body) =>
       _request('PATCH', path, body: body);
 
+//SUBE UNA FOTO COMO MULTIPART
+  static Future<dynamic> subirFoto(String path, String archivo) async {
+    try {
+      final req = http.MultipartRequest('POST', Uri.parse('$baseUrl$path'));
+      if (token != null) req.headers['Authorization'] = 'Bearer $token';
+      final ext = archivo.split('.').last.toLowerCase();
+      final subtipo = ext == 'png' || ext == 'webp' ? ext : 'jpeg';
+      req.files.add(await http.MultipartFile.fromPath('fotos', archivo,
+          contentType: MediaType('image', subtipo)));
+      final res = await http.Response.fromStream(
+          await req.send().timeout(const Duration(seconds: 60)));
+      _log('[api] ← ${res.statusCode} POST $path');
+      final data = res.body.isEmpty ? null : jsonDecode(res.body);
+      if (res.statusCode >= 200 && res.statusCode < 300) return data;
+      if (res.statusCode == 401 && token != null) onSesionVencida?.call();
+      throw ApiException(
+        (data is Map ? data['mensaje'] ?? data['error'] : null)?.toString() ??
+            'Error del servidor (${res.statusCode}).',
+        statusCode: res.statusCode,
+        codigo: data is Map ? data['codigo']?.toString() : null,
+      );
+    } on TimeoutException {
+      throw ApiException('El servidor tardó demasiado en responder.');
+    } on http.ClientException {
+      throw ApiException('No se pudo conectar con el servidor.');
+    } on FormatException {
+      throw ApiException('Respuesta inválida del servidor.');
+    }
+  }
+
   static void _log(String msg) {
     if (_debug) debugPrint(msg);
   }
@@ -52,8 +83,7 @@ class ApiClient {
     String path, {
     Map<String, dynamic>? body,
   }) async {
-
-//COMBINA EL LINK DE RENDER CON EL PATH CUSTOM 
+//COMBINA EL LINK DE RENDER CON EL PATH CUSTOM
     final uri = Uri.parse('$baseUrl$path');
     final conToken = token != null;
     final headers = {
@@ -140,14 +170,23 @@ class ApiUser {
     required this.rol,
     this.telefono,
     this.direccion,
+    this.fotoUrl,
   });
 
   final int id;
   final String nombre;
   final String correo;
-  final String rol; 
+  final String rol;
   final String? telefono;
   final String? direccion;
+  final String? fotoUrl;
+
+//URL COMPLETA DE LA FOTO, NULL SI NO TIENE
+  String? get fotoCompleta {
+    final f = fotoUrl;
+    if (f == null || f.isEmpty) return null;
+    return f.startsWith('http') ? f : '${ApiClient.baseUrl}$f';
+  }
 
   factory ApiUser.fromJson(Map<String, dynamic> json) => ApiUser(
         id: json['id'] as int,
@@ -156,6 +195,7 @@ class ApiUser {
         rol: json['rol'] as String,
         telefono: json['telefono'] as String?,
         direccion: json['direccion'] as String?,
+        fotoUrl: json['foto_url'] as String?,
       );
 }
 
@@ -211,6 +251,12 @@ class AuthApi {
 //CREA EL ENDPOINT DEL CLIENTE DONDE ESTA TODA SU DATA PARA RAPIDO ACCESO A LA MISMA
   static Future<ApiUser> me() async {
     final data = await ApiClient.get('$_base/me');
+    return ApiUser.fromJson(data['trabajador'] as Map<String, dynamic>);
+  }
+
+//SUBE LA FOTO DE PERFIL
+  static Future<ApiUser> subirFoto(String archivo) async {
+    final data = await ApiClient.subirFoto('$_base/foto', archivo);
     return ApiUser.fromJson(data['trabajador'] as Map<String, dynamic>);
   }
 

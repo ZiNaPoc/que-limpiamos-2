@@ -6,15 +6,6 @@ import { idDeRuta } from "../../../shared/http/parametros";
 import { leerCuerpo } from "../../../shared/validation/campos";
 import { clienteActual, requireCliente } from "../auth/guard";
 
-/**
- * Reseñas — audiencia CLIENTE (doc 20 §1–§2). La identidad sale SIEMPRE del token.
- *   POST /api/cliente/solicitudes/:id/resena          califica al trabajador de ESE servicio
- *   GET  /api/cliente/resenas                          su historial (las que escribió)
- *   GET  /api/cliente/trabajadores/:id/resenas         reseñas del trabajador, ANÓNIMAS + promedio
- *   GET  /api/cliente/trabajadores/:id/reputacion      promedio y cantidad (perfil)
- *   GET  /api/cliente/trabajadores/reputacion?ids=1,2  estrellas para la selección manual
- * No hay PATCH/DELETE: el usuario no edita ni borra reseñas (R10).
- */
 export const clienteResenasRouter = Router();
 const protegido = [requireCliente];
 

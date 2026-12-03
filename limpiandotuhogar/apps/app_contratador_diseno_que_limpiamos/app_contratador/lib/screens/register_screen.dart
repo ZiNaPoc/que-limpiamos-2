@@ -11,6 +11,7 @@ import '../widgets/app_text_field.dart';
 import '../widgets/buttons.dart';
 import 'auth_widgets.dart';
 import 'home_screen.dart';
+import '../widgets/upload_box.dart';
 
 class RegisterScreen extends StatefulWidget {
   const RegisterScreen({super.key});
