@@ -535,8 +535,20 @@ export async function filtrarElegibles(
   return elegibles;
 }
 
-export async function crearSolicitud(clienteId: number, cuerpo: Cuerpo) {
+export async function crearSolicitud(
+  clienteId: number,
+  cuerpo: Cuerpo,
+  archivos: ArchivoRecibido[] = [],
+) {
   const pedido = leerPedido(cuerpo, { conTrabajador: true });
+
+  // Valida las fotografías antes de iniciar la transacción.
+  const validadas = archivos.length > 0 ? validarFotos(archivos) : [];
+
+  // Se conserva el registro de archivos para poder eliminarlos
+  // si falla la transacción de base de datos.
+  const guardados: ObjetoGuardado[] = [];
+
   const cliente = await prisma.usuarios.findUnique({
     where: { id: clienteId },
     select: {
@@ -545,8 +557,11 @@ export async function crearSolicitud(clienteId: number, cuerpo: Cuerpo) {
       nombre_completo: true,
     },
   });
-  if (!cliente || cliente.estado_cuenta !== "ACTIVA")
+
+  if (!cliente || cliente.estado_cuenta !== "ACTIVA") {
     throw new AppError(403, "Tu cuenta no está activa", "CUENTA_SUSPENDIDA");
+  }
+
   if (cliente.estado_verificacion !== "VERIFICADO") {
     throw new AppError(
       403,
@@ -555,123 +570,240 @@ export async function crearSolicitud(clienteId: number, cuerpo: Cuerpo) {
     );
   }
 
-  const creada = await prisma.$transaction(async (tx) => {
-    const c = await calcular(clienteId, pedido, tx);
-    const duplicada = await tx.solicitudes.findFirst({
-      where: {
-        cliente_id: clienteId,
-        servicio_id: c.servicio.id,
-        fecha_hora_programada: pedido.programada,
-        direccion_servicio: c.inmueble.datos.direccion,
-        estado: "PENDIENTE",
+  let creada: number;
+
+  try {
+    creada = await prisma.$transaction(
+      async (tx) => {
+        const c = await calcular(clienteId, pedido, tx);
+
+        // Evita solicitudes duplicadas.
+        const duplicada = await tx.solicitudes.findFirst({
+          where: {
+            cliente_id: clienteId,
+            servicio_id: c.servicio.id,
+            fecha_hora_programada: pedido.programada,
+            direccion_servicio: c.inmueble.datos.direccion,
+            estado: "PENDIENTE",
+          },
+          select: { id: true },
+        });
+
+        if (duplicada) {
+          throw conflicto(
+            "Ya enviaste una solicitud igual que sigue pendiente",
+            "SOLICITUD_DUPLICADA",
+          );
+        }
+
+        // Recupera o crea el inmueble.
+        let inmuebleId = c.inmueble.id;
+
+        if (c.inmueble.guardarComo) {
+          inmuebleId = (
+            await crearInmueble(
+              clienteId,
+              c.inmueble.guardarComo,
+              c.inmueble.datos,
+              tx,
+            )
+          ).id;
+        }
+
+        // Comprueba la elegibilidad del trabajador elegido.
+        const exigidas = [...c.exigidas.keys()];
+
+        if (pedido.trabajadorId !== null) {
+          const motivo = await motivoNoElegible(
+            tx,
+            pedido.trabajadorId,
+            exigidas,
+            {
+              inicio: pedido.programada,
+              fin: c.fin,
+            },
+          );
+
+          if (motivo) {
+            throw conflicto(
+              MENSAJES_NO_ELEGIBLE[motivo],
+              `COLABORADOR_${motivo}`,
+            );
+          }
+        }
+
+        const ahora = relojDominio.ahora();
+        const ganancia = (c.total * c.porcentaje) / 100;
+
+        // Crea la solicitud.
+        const s = await tx.solicitudes.create({
+          data: {
+            cliente_id: clienteId,
+            servicio_id: c.servicio.id,
+            servicio_nombre_aplicado: c.servicio.nombre,
+            inmueble_id: inmuebleId,
+            inmueble_alias_aplicado: c.inmueble.nombre,
+            inmueble_tipo_aplicado: c.inmueble.datos.tipo,
+            habitaciones_aplicado: c.inmueble.datos.habitaciones,
+            banos_aplicado: c.inmueble.datos.banos,
+            medios_banos_aplicado: c.inmueble.datos.mediosBanos,
+            pisos_aplicado: c.inmueble.datos.pisos,
+            direccion_servicio: c.inmueble.datos.direccion,
+            fecha_hora_programada: pedido.programada,
+            duracion_estimada_min: c.duracionMin,
+            fecha_hora_fin_estimada: c.fin,
+            notas: pedido.notas,
+            precio_estimado: dinero(c.total),
+            precio_base_aplicado: dinero(c.base),
+            precio_tamano_aplicado: dinero(0),
+            precio_ajuste_tipo_aplicado: dinero(0),
+            precio_extras_aplicado: dinero(c.precioExtras),
+            precio_descuento_aplicado: dinero(0),
+            porcentaje_trabajador_aplicado: dinero(c.porcentaje),
+            ganancia_trabajador: dinero(ganancia),
+            comision_plataforma: dinero(c.total - ganancia),
+            metodo_pago: "EFECTIVO",
+            estado_pago: "PENDIENTE",
+            modo_eleccion:
+              pedido.trabajadorId === null ? "AUTOMATICA" : "MANUAL",
+            estado: "PENDIENTE",
+            created_at: ahora,
+            updated_at: ahora,
+          },
+        });
+
+        // ─────────────────────────────────────
+        // FOTOGRAFÍAS DEL DOMICILIO DEL CLIENTE
+        // ─────────────────────────────────────
+
+        for (const [index, foto] of validadas.entries()) {
+          // Guarda físicamente la imagen.
+          const guardada = await almacenamiento().guardar(
+            "evidencias",
+            `solicitud-${s.id}`,
+            foto,
+          );
+
+          guardados.push(guardada);
+
+          // Guarda su registro asociado a la solicitud.
+          await tx.evidencias_solicitud.create({
+            data: {
+              solicitud_id: s.id,
+              reporte_id: null,
+              aportada_por: "CLIENTE",
+              archivo_url: guardada.clave,
+              tipo_mime: guardada.mime,
+              tamano_bytes: guardada.bytes,
+              sha256: guardada.sha256,
+              descripcion: `Fotografía del domicilio ${index + 1}`,
+              created_at: ahora,
+            },
+          });
+        }
+
+        // Especialidades requeridas.
+        if (c.exigidas.size) {
+          await tx.solicitud_especialidades.createMany({
+            data: [...c.exigidas].map(([id, nombre]) => ({
+              solicitud_id: s.id,
+              especialidad_id: id,
+              nombre_aplicado: nombre,
+            })),
+          });
+        }
+
+        // Áreas elegidas.
+        if (c.areas.length) {
+          await tx.solicitud_areas.createMany({
+            data: c.areas.map((a) => ({
+              solicitud_id: s.id,
+              area_id: a.id,
+              nombre_aplicado: a.nombre,
+            })),
+          });
+        }
+
+        // Servicios extra.
+        if (c.extras.length) {
+          await tx.solicitud_extras.createMany({
+            data: c.extras.map((e) => ({
+              solicitud_id: s.id,
+              extra_id: e.id,
+              nombre_aplicado: e.nombre,
+              precio_aplicado: e.precio,
+              duracion_aplicada_min: e.duracion_estimada_min,
+            })),
+          });
+        }
+
+        // Historial de creación.
+        await historial(tx, s.id, {
+          anterior: null,
+          nuevo: "PENDIENTE",
+          actor: "CLIENTE",
+          actorId: clienteId,
+          motivo: pedido.trabajadorId
+            ? "Solicitud creada con invitación"
+            : "Solicitud creada en la bolsa",
+        });
+
+        // Invitación al trabajador seleccionado.
+        if (pedido.trabajadorId !== null) {
+          await invitar(tx, s, pedido.trabajadorId, cliente.nombre_completo);
+        }
+
+        return s.id;
       },
-      select: { id: true },
-    });
-    if (duplicada)
-      throw conflicto(
-        "Ya enviaste una solicitud igual que sigue pendiente",
-        "SOLICITUD_DUPLICADA",
-      );
-
-    let inmuebleId = c.inmueble.id;
-    if (c.inmueble.guardarComo)
-      inmuebleId = (
-        await crearInmueble(
-          clienteId,
-          c.inmueble.guardarComo,
-          c.inmueble.datos,
-          tx,
-        )
-      ).id;
-
-    const exigidas = [...c.exigidas.keys()];
-    if (pedido.trabajadorId !== null) {
-      const motivo = await motivoNoElegible(tx, pedido.trabajadorId, exigidas, {
-        inicio: pedido.programada,
-        fin: c.fin,
-      });
-      if (motivo)
-        throw conflicto(MENSAJES_NO_ELEGIBLE[motivo], `COLABORADOR_${motivo}`);
-    }
-
-    const ahora = relojDominio.ahora();
-    const ganancia = (c.total * c.porcentaje) / 100;
-    const s = await tx.solicitudes.create({
-      data: {
-        cliente_id: clienteId,
-        servicio_id: c.servicio.id,
-        servicio_nombre_aplicado: c.servicio.nombre,
-        inmueble_id: inmuebleId,
-        inmueble_alias_aplicado: c.inmueble.nombre,
-        inmueble_tipo_aplicado: c.inmueble.datos.tipo,
-        habitaciones_aplicado: c.inmueble.datos.habitaciones,
-        banos_aplicado: c.inmueble.datos.banos,
-        medios_banos_aplicado: c.inmueble.datos.mediosBanos,
-        pisos_aplicado: c.inmueble.datos.pisos,
-        direccion_servicio: c.inmueble.datos.direccion,
-        fecha_hora_programada: pedido.programada,
-        duracion_estimada_min: c.duracionMin,
-        fecha_hora_fin_estimada: c.fin,
-        notas: pedido.notas,
-        precio_estimado: dinero(c.total),
-        precio_base_aplicado: dinero(c.base),
-        precio_tamano_aplicado: dinero(0),
-        precio_ajuste_tipo_aplicado: dinero(0),
-        precio_extras_aplicado: dinero(c.precioExtras),
-        precio_descuento_aplicado: dinero(0),
-        porcentaje_trabajador_aplicado: dinero(c.porcentaje),
-        ganancia_trabajador: dinero(ganancia),
-        comision_plataforma: dinero(c.total - ganancia),
-        metodo_pago: "EFECTIVO",
-        estado_pago: "PENDIENTE",
-        modo_eleccion: pedido.trabajadorId === null ? "AUTOMATICA" : "MANUAL",
-        estado: "PENDIENTE",
-        created_at: ahora,
-        updated_at: ahora,
+      {
+        // La transacción puede incluir la subida de varias imágenes.
+        timeout: 120_000,
       },
-    });
-    if (c.exigidas.size) {
-      await tx.solicitud_especialidades.createMany({
-        data: [...c.exigidas].map(([id, nombre]) => ({
-          solicitud_id: s.id,
-          especialidad_id: id,
-          nombre_aplicado: nombre,
-        })),
-      });
-    }
-    if (c.areas.length)
-      await tx.solicitud_areas.createMany({
-        data: c.areas.map((a) => ({
-          solicitud_id: s.id,
-          area_id: a.id,
-          nombre_aplicado: a.nombre,
-        })),
-      });
-    if (c.extras.length) {
-      await tx.solicitud_extras.createMany({
-        data: c.extras.map((e) => ({
-          solicitud_id: s.id,
-          extra_id: e.id,
-          nombre_aplicado: e.nombre,
-          precio_aplicado: e.precio,
-          duracion_aplicada_min: e.duracion_estimada_min,
-        })),
-      });
-    }
-    await historial(tx, s.id, {
-      anterior: null,
-      nuevo: "PENDIENTE",
-      actor: "CLIENTE",
-      actorId: clienteId,
-      motivo: pedido.trabajadorId
-        ? "Solicitud creada con invitación"
-        : "Solicitud creada en la bolsa",
-    });
-    if (pedido.trabajadorId !== null)
-      await invitar(tx, s, pedido.trabajadorId, cliente.nombre_completo);
-    return s.id;
-  });
+    );
+  } catch (error) {
+    // Si falla la transacción, elimina los archivos que alcanzaron
+    // a guardarse para no dejar fotografías huérfanas.
+    await Promise.all(
+      guardados.map((foto) =>
+        almacenamiento()
+          .eliminar(foto.clave)
+          .catch((error) => {
+            console.error(
+              "[foto-domicilio] No se pudo eliminar archivo temporal:",
+              foto.clave,
+              error,
+            );
+          }),
+      ),
+    );
+
+    throw error;
+  }
+
+  // Devuelve el detalle actualizado de la solicitud.
   return detalleParaCliente(clienteId, creada);
+}
+
+/**
+ * Fotografías que aportó el trabajador al terminar el servicio.
+ * No incluye las fotos del cliente ni las de reportes.
+ */
+export function fotosDeTerminado(
+  s: Pick<SolicitudCompleta, "evidencias_solicitud">,
+) {
+  return s.evidencias_solicitud
+    .filter(
+      (e) =>
+        e.reporte_id === null &&
+        e.aportada_por === "TRABAJADOR" &&
+        e.eliminada_en === null,
+    )
+    .map((e) => ({
+      id: e.id,
+      tipoMime: e.tipo_mime,
+      tamanoBytes: e.tamano_bytes,
+      fecha: e.created_at.toISOString(),
+    }));
 }
 
 async function invitar(
@@ -1469,14 +1601,18 @@ const INCLUIR_COMPLETA = {
   },
 } as const;
 
-export function fotosDeTerminado(
+/**
+ * Fotografías del domicilio aportadas por el cliente.
+ * No incluye las fotografías del trabajador ni las de reportes.
+ */
+export function fotosDeDomicilio(
   s: Pick<SolicitudCompleta, "evidencias_solicitud">,
 ) {
   return s.evidencias_solicitud
     .filter(
       (e) =>
         e.reporte_id === null &&
-        e.aportada_por === "TRABAJADOR" &&
+        e.aportada_por === "CLIENTE" &&
         e.eliminada_en === null,
     )
     .map((e) => ({
@@ -1524,6 +1660,7 @@ function datosComunes(s: SolicitudCompleta) {
       realizadoVia: s.realizado_via,
     },
     fotosTerminado: fotosDeTerminado(s),
+    fotosDomicilio: fotosDeDomicilio(s),
     creadaEn: s.created_at.toISOString(),
   };
 }

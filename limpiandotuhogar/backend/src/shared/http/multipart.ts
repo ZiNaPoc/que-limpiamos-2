@@ -1,8 +1,8 @@
-import type { RequestHandler } from "express";
+import type { Request, RequestHandler } from "express";
+
 import multer from "multer";
 
 import { AppError } from "../errors/AppError";
-
 
 //DEFINE EL LIMITE DE TAMANO DEL ARCHIVO, LA CANTIDAD DE ARCHIVOS RECIBIDOS
 export function recibirFotos(limites: {
@@ -70,11 +70,70 @@ export function recibirFotos(limites: {
 }
 
 //SE CAMBIA EL NOMBRE DEL ARCHIVO PARA QUE SEA RECIBIDOS POR EL DOMINIO
-export function fotosRecibidas(req: Parameters<RequestHandler>[0]) {
-  const archivos = (req as { files?: Express.Multer.File[] }).files ?? [];
+export function fotosRecibidas(req: Request) {
+  const archivos =
+    (
+      req as Request & {
+        files?: Express.Multer.File[];
+      }
+    ).files ?? [];
+
   return archivos.map((f) => ({
     contenido: f.buffer,
     nombreOriginal: f.originalname,
     mimeDeclarado: f.mimetype,
   }));
 }
+
+/**
+ * Convierte el campo "datos" de una petición multipart
+ * nuevamente en req.body para reutilizar los controladores JSON.
+ */
+export const leerDatosMultipart: RequestHandler = (req, _res, next) => {
+  if (!req.is("multipart/form-data")) {
+    next();
+    return;
+  }
+
+  const raw = req.body?.datos;
+
+  if (typeof raw !== "string") {
+    next(
+      new AppError(
+        400,
+        "Faltan los datos de la solicitud.",
+        "DATOS_SOLICITUD_INVALIDOS",
+      ),
+    );
+    return;
+  }
+
+  let datos: unknown;
+
+  try {
+    datos = JSON.parse(raw);
+  } catch {
+    next(
+      new AppError(
+        400,
+        "Los datos enviados no contienen un JSON válido.",
+        "DATOS_SOLICITUD_INVALIDOS",
+      ),
+    );
+    return;
+  }
+
+  if (typeof datos !== "object" || datos === null || Array.isArray(datos)) {
+    next(
+      new AppError(
+        400,
+        "El contenido de la solicitud no es válido.",
+        "DATOS_SOLICITUD_INVALIDOS",
+      ),
+    );
+    return;
+  }
+
+  req.body = datos;
+  next();
+};

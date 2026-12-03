@@ -61,8 +61,10 @@ class ServiceRequestData {
     this.time,
     this.collaborator,
     this.collaboratorId,
+    this.photoPaths = const [],
   });
 
+  final List<String> photoPaths;
   final String serviceTitle;
   final List<String> areas;
   final List<String> extras;
@@ -104,6 +106,7 @@ class ServiceRequestData {
       time: time ?? this.time,
       collaborator: collaborator ?? this.collaborator,
       collaboratorId: collaboratorId ?? this.collaboratorId,
+      photoPaths: photoPaths,
     );
   }
 

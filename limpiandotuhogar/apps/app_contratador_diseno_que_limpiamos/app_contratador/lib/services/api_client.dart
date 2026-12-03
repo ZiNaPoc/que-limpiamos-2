@@ -1,5 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
+import 'package:http_parser/http_parser.dart';
 
 import 'package:http/http.dart' as http;
 
@@ -37,12 +39,122 @@ class ApiClient {
       return await _request('GET', path);
     } on ApiException catch (e) {
       if (!e.esDeRed) rethrow;
-      return _request('GET', path); 
+      return _request('GET', path);
     }
   }
 
   static Future<dynamic> post(String path, [Map<String, dynamic>? body]) =>
       _request('POST', path, body: body);
+
+  /// Envía una solicitud con datos JSON y fotografías multipart.
+  /// El campo de archivos del backend es "fotos".
+  static Future<dynamic> postMultipart(
+    String path,
+    Map<String, dynamic> body,
+    List<String> photoPaths,
+  ) async {
+    if (photoPaths.isEmpty) {
+      return post(path, body);
+    }
+
+    if (photoPaths.length > 5) {
+      throw ApiException('Puedes adjuntar máximo 5 fotografías.');
+    }
+
+    try {
+      final uri = Uri.parse('$baseUrl$path');
+      final req = http.MultipartRequest('POST', uri);
+
+      req.headers['Accept'] = 'application/json';
+
+      if (token != null && token!.isNotEmpty) {
+        req.headers['Authorization'] = 'Bearer $token';
+      }
+
+      // El backend recibirá este campo y lo convertirá nuevamente a JSON.
+      req.fields['datos'] = jsonEncode(body);
+
+      for (final archivo in photoPaths) {
+        final extension = archivo.split('.').last.toLowerCase();
+
+        final subtipo = switch (extension) {
+          'jpg' => 'jpeg',
+          'jpeg' => 'jpeg',
+          'png' => 'png',
+          'webp' => 'webp',
+          _ => null,
+        };
+
+        if (subtipo == null) {
+          throw ApiException(
+            'Formato no compatible en una fotografía: .$extension',
+          );
+        }
+
+        req.files.add(
+          await http.MultipartFile.fromPath(
+            'fotos',
+            archivo,
+            contentType: MediaType('image', subtipo),
+          ),
+        );
+      }
+
+      final streamed = await req.send().timeout(_timeout);
+
+      final response =
+          await http.Response.fromStream(streamed).timeout(_timeout);
+
+      dynamic decoded;
+      final raw = response.body.trim();
+
+      if (raw.isNotEmpty) {
+        try {
+          decoded = jsonDecode(raw);
+        } on FormatException {
+          decoded = null;
+        }
+      }
+
+      if (response.statusCode >= 200 && response.statusCode < 300) {
+        return decoded;
+      }
+
+      if (response.statusCode == 401 && token != null) {
+        onSesionVencida?.call();
+      }
+
+      final message = decoded is Map
+          ? (decoded['mensaje'] ?? decoded['error'] ?? decoded['message'])
+              ?.toString()
+          : null;
+
+      final codigo = decoded is Map ? decoded['codigo']?.toString() : null;
+
+      throw ApiException(
+        message ?? 'Error del servidor (${response.statusCode}).',
+        statusCode: response.statusCode,
+        codigo: codigo,
+      );
+    } on ApiException {
+      rethrow;
+    } on TimeoutException {
+      throw ApiException(
+        'El servidor tardó demasiado en responder.',
+        esDeRed: true,
+      );
+    } on http.ClientException {
+      throw ApiException(
+        'No se pudo conectar con el servidor.',
+        esDeRed: true,
+      );
+    } on FileSystemException {
+      throw ApiException(
+        'No se pudo leer una de las fotografías seleccionadas.',
+      );
+    }
+  }
+
   static Future<dynamic> patch(String path, Map<String, dynamic> body) =>
       _request('PATCH', path, body: body);
   static Future<dynamic> delete(String path) => _request('DELETE', path);
@@ -199,6 +311,4 @@ class AuthApi {
   static Future<void> logout() async {
     await ApiClient.post('$_base/logout');
   }
-
 }
-

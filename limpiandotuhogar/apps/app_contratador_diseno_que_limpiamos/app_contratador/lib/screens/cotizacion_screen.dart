@@ -13,18 +13,6 @@ import '../widgets/wave_background.dart';
 import 'pago_screen.dart';
 import 'service_request_data.dart';
 
-/// Paso 4: cotización.
-///
-/// Se llega aquí de dos formas:
-///  * Después de elegir un colaborador en su perfil (`request.collaborator`
-///    trae su nombre).
-///  * Después de elegir «Asignación automática» (`request.collaborator` es
-///    `null`).
-///
-/// «Continuar al pago» lleva a [PagoScreen].
-///
-/// El precio y la duración los calcula el SERVIDOR (POST /api/cliente/cotizaciones, D4): la
-/// cotización no crea nada. Mientras no llegue, no se puede continuar.
 class CotizacionScreen extends StatefulWidget {
   const CotizacionScreen({super.key, required this.request});
 

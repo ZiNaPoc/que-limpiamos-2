@@ -236,9 +236,17 @@ class CicloApi {
 //CREA UNA SOLICITUD
   static Future<int> crear(ServiceRequestData req) async {
     final cuerpo = await _pedido(req);
-    if (req.collaboratorId != null) cuerpo['trabajadorId'] = req.collaboratorId;
-    final d = await ApiClient.post('/api/cliente/solicitudes', cuerpo)
-        as Map<String, dynamic>;
+
+    if (req.collaboratorId != null) {
+      cuerpo['trabajadorId'] = req.collaboratorId;
+    }
+
+    final d = await ApiClient.postMultipart(
+      '/api/cliente/solicitudes',
+      cuerpo,
+      req.photoPaths,
+    ) as Map<String, dynamic>;
+
     return (d['solicitud'] as Map<String, dynamic>)['id'] as int;
   }
 
@@ -258,7 +266,7 @@ class CicloApi {
       '/api/cliente/solicitudes/$id/invitaciones',
       {'trabajadorId': trabajadorId});
 
-//CANCELA LA SOLICITUD 
+//CANCELA LA SOLICITUD
   static Future<void> cancelar(int id, {String? motivo}) => ApiClient.post(
       '/api/cliente/solicitudes/$id/cancelar',
       {if (motivo != null && motivo.isNotEmpty) 'motivo': motivo});
@@ -296,7 +304,7 @@ class Inmueble {
   final int mediosBanos;
   final int pisos;
 
-//TRANSFORMA LOS TIPOS PARA QUE SEAN MAS AMIGABLES 
+//TRANSFORMA LOS TIPOS PARA QUE SEAN MAS AMIGABLES
   String get tipoApp => switch (tipo) {
         'OFICINA' => 'Oficina',
         'DEPARTAMENTO' => 'Departamento',
@@ -307,7 +315,6 @@ class Inmueble {
   String get resumen =>
       '$tipoApp · $habitaciones hab. · $banos baño${banos == 1 ? '' : 's'}${mediosBanos > 0 ? ' · $mediosBanos medio${mediosBanos == 1 ? '' : 's'}' : ''} · $pisos nivel${pisos == 1 ? '' : 'es'}';
 }
-
 
 //API PERO DE LOS INMUEBLES XDDDDD
 class InmueblesApi {
