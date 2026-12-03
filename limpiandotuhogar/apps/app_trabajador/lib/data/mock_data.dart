@@ -19,16 +19,9 @@ class MockData {
   static const String photoApartment = '$_img/departamento.jpg';
 
   static const List<String> allSpecialties = [
-    'Limpieza regular',
+    'Limpieza general',
     'Limpieza profunda',
-    'Cocinas',
-    'Baños',
-    'Ventanas',
-    'Oficinas',
-    'Post-obra',
-    'Mudanzas',
-    'Planchado',
-    'Alfombras',
+    'Limpieza post-obra',
   ];
 
   static List<DaySchedule> defaultSchedule() => List.generate(
@@ -48,10 +41,9 @@ class MockData {
         phone: '9981112233',
         password: demoPassword,
         specialties: const [
+          'Limpieza general',
           'Limpieza profunda',
-          'Limpieza regular',
-          'Cocinas',
-          'Ventanas',
+          'Limpieza post-obra',
         ],
         ineStatus: IneStatus.verificada,
         memberSince: DateTime(now.year, now.month, now.day)
@@ -151,7 +143,8 @@ class MockData {
     approxM2: 140,
     areas: ['Cocina', 'Baños', 'Ventanas'],
     photos: [photoKitchen, photoBath, photoLiving],
-    notes: 'Hay dos perros amigables. La cocina tiene grasa acumulada en la campana.',
+    notes:
+        'Hay dos perros amigables. La cocina tiene grasa acumulada en la campana.',
     zone: 'SM 15, Cancún',
     address: 'Calle Margaritas 23, SM 15, Cancún, Q. Roo',
     distanceKm: 3.2,
@@ -331,13 +324,20 @@ class MockData {
             sentAt: ago(const Duration(hours: 3)),
             version: 1),
         messages: [
-          msg('r5-1', true, 'Aceptaste la oportunidad. Ya puedes conversar con el cliente.',
+          msg(
+              'r5-1',
+              true,
+              'Aceptaste la oportunidad. Ya puedes conversar con el cliente.',
               ago(const Duration(hours: 4)),
               kind: MessageKind.system),
-          msg('r5-2', true,
+          msg(
+              'r5-2',
+              true,
               '¡Hola! Gracias por la solicitud. ¿Hay algo que deba saber antes de llegar?',
               ago(const Duration(hours: 4))),
-          msg('r5-3', false,
+          msg(
+              'r5-3',
+              false,
               'Hola. Tengo dos mascotas en casa, solo para avisar.',
               ago(const Duration(hours: 3, minutes: 30))),
           msg('r5-4', true, 'Perfecto, lo tomo en cuenta.',
@@ -359,7 +359,10 @@ class MockData {
         client: _c5,
         space: _apartment,
         status: RequestStatus.enNegociacion,
-        conditions: const ['Departamento sin muebles', 'Llevar escalera pequeña'],
+        conditions: const [
+          'Departamento sin muebles',
+          'Llevar escalera pequeña'
+        ],
         proposal: Proposal(
             amount: 850,
             note: 'Incluye limpieza de clósets y ventanas interiores.',
@@ -367,12 +370,17 @@ class MockData {
             version: 1),
         clientOffer: 760,
         messages: [
-          msg('r6-1', true, 'Aceptaste la oportunidad. Ya puedes conversar con el cliente.',
+          msg(
+              'r6-1',
+              true,
+              'Aceptaste la oportunidad. Ya puedes conversar con el cliente.',
               ago(const Duration(hours: 22)),
               kind: MessageKind.system),
           msg('r6-2', true, 'Propuesta enviada', ago(const Duration(hours: 20)),
               kind: MessageKind.price, amount: 850),
-          msg('r6-3', false,
+          msg(
+              'r6-3',
+              false,
               '¿Podrías dejarlo en \$760? Es un departamento pequeño.',
               ago(const Duration(hours: 1))),
         ],
@@ -397,7 +405,10 @@ class MockData {
         agreedPrice: 360,
         statusReason: 'El cliente aceptó tu propuesta.',
         messages: [
-          msg('r7-1', true, 'Aceptaste la oportunidad. Ya puedes conversar con el cliente.',
+          msg(
+              'r7-1',
+              true,
+              'Aceptaste la oportunidad. Ya puedes conversar con el cliente.',
               ago(const Duration(hours: 9)),
               kind: MessageKind.system),
           msg('r7-2', true, 'Propuesta enviada', ago(const Duration(hours: 8)),
@@ -430,7 +441,8 @@ class MockData {
             version: 1),
         agreedPrice: 550,
         messages: [
-          msg('r8-1', true, 'Servicio confirmado.', ago(const Duration(days: 2)),
+          msg('r8-1', true, 'Servicio confirmado.',
+              ago(const Duration(days: 2)),
               kind: MessageKind.system),
           msg('r8-2', false, 'Te espero a las 3. ¡Gracias!',
               ago(const Duration(days: 1))),
@@ -455,14 +467,16 @@ class MockData {
             version: 1),
         agreedPrice: 450,
         messages: [
-          msg('r9-1', true, 'Servicio confirmado.', ago(const Duration(days: 2)),
+          msg('r9-1', true, 'Servicio confirmado.',
+              ago(const Duration(days: 2)),
               kind: MessageKind.system),
         ],
       ),
       ServiceRequest(
         id: 'r10',
         cleaningType: 'Limpieza de terraza',
-        description: 'Lavado de piso de terraza, barandal y muebles exteriores.',
+        description:
+            'Lavado de piso de terraza, barandal y muebles exteriores.',
         scheduledAt: at(8, 10),
         durationHours: 2,
         estimateMin: 320,
@@ -478,7 +492,8 @@ class MockData {
             version: 1),
         agreedPrice: 380,
         messages: [
-          msg('r10-1', true, 'Servicio confirmado.', ago(const Duration(days: 1)),
+          msg('r10-1', true, 'Servicio confirmado.',
+              ago(const Duration(days: 1)),
               kind: MessageKind.system),
         ],
       ),
@@ -489,13 +504,15 @@ class MockData {
       _done('h2', 'Limpieza después de un evento', at(-7, 12), 4, 500, _c5,
           _houseLarge,
           received: 4, review: 'Todo quedó muy bien.'),
-      _done('h3', 'Limpieza profunda', at(-12, 10), 3, 300, _c3, _apartmentSmall,
+      _done(
+          'h3', 'Limpieza profunda', at(-12, 10), 3, 300, _c3, _apartmentSmall,
           given: 5, received: 5, review: '¡Excelente trabajo!'),
       _done('h4', 'Limpieza regular', at(-16, 9), 3, 450, _c1, _houseMedium,
           given: 4, received: 5, review: 'Muy amable.'),
       _done('h5', 'Limpieza de oficina', at(-20, 8), 4, 900, _c6, _office,
           given: 5, received: 5, review: 'Recomendada al 100%.'),
-      _done('h6', 'Limpieza de cocina', at(-26, 11), 2, 350, _c7, _apartmentSmall,
+      _done(
+          'h6', 'Limpieza de cocina', at(-26, 11), 2, 350, _c7, _apartmentSmall,
           given: 5, received: 4),
       _done('h7', 'Limpieza profunda', at(-33, 10), 4, 700, _c8, _houseLarge,
           given: 4, received: 5, review: 'La casa quedó impecable.'),
@@ -514,7 +531,8 @@ class MockData {
         client: _c4,
         space: _houseMedium,
         status: RequestStatus.rechazada,
-        statusReason: 'Rechazaste la solicitud: no es una de mis especialidades.',
+        statusReason:
+            'Rechazaste la solicitud: no es una de mis especialidades.',
       ),
     ];
   }
@@ -562,7 +580,8 @@ class MockData {
           id: 'n1',
           type: NotificationType.solicitud,
           title: 'Nueva solicitud cerca de ti',
-          body: 'Limpieza de oficina en Malecón Tajamar. Revisa los detalles y decide si te interesa.',
+          body:
+              'Limpieza de oficina en Malecón Tajamar. Revisa los detalles y decide si te interesa.',
           time: now.subtract(const Duration(minutes: 20)),
           requestId: 'r3',
         ),
@@ -570,7 +589,8 @@ class MockData {
           id: 'n2',
           type: NotificationType.propuesta,
           title: 'Contraoferta recibida',
-          body: 'Carmen propone \$760 por la limpieza de mudanza. Puedes aceptarla o enviar una nueva propuesta.',
+          body:
+              'Carmen propone \$760 por la limpieza de mudanza. Puedes aceptarla o enviar una nueva propuesta.',
           time: now.subtract(const Duration(hours: 1)),
           requestId: 'r6',
         ),
@@ -578,7 +598,8 @@ class MockData {
           id: 'n3',
           type: NotificationType.propuesta,
           title: 'Acuerdo de precio listo',
-          body: 'Daniela aceptó tu propuesta de \$360. Confirma el servicio para agregarlo a tu agenda.',
+          body:
+              'Daniela aceptó tu propuesta de \$360. Confirma el servicio para agregarlo a tu agenda.',
           time: now.subtract(const Duration(hours: 3)),
           requestId: 'r7',
         ),
@@ -586,7 +607,8 @@ class MockData {
           id: 'n4',
           type: NotificationType.servicio,
           title: 'Tienes un servicio hoy',
-          body: 'Limpieza profunda a las 3:00 p.m. en SM 15. Revisa la dirección antes de salir.',
+          body:
+              'Limpieza profunda a las 3:00 p.m. en SM 15. Revisa la dirección antes de salir.',
           time: now.subtract(const Duration(hours: 5)),
           requestId: 'r8',
           read: true,
@@ -604,7 +626,8 @@ class MockData {
           id: 'n6',
           type: NotificationType.sistema,
           title: 'Bienvenida a ¿Qué limpiamos?',
-          body: 'Mantén tu disponibilidad actualizada para recibir solicitudes dentro de tu horario.',
+          body:
+              'Mantén tu disponibilidad actualizada para recibir solicitudes dentro de tu horario.',
           time: now.subtract(const Duration(days: 9)),
           read: true,
         ),
