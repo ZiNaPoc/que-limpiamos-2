@@ -17,21 +17,81 @@ import {
   invitarOtro,
   urlFotoTerminado,
 } from "../../../dominio/ciclo-solicitudes";
+
 import {
   solicitudesDelCliente,
   trabajadoresParaSeleccion,
 } from "../../../dominio/solicitudes";
+
 import { AppError } from "../../../shared/errors/AppError";
 import { enteroDeQuery, idDeRuta } from "../../../shared/http/parametros";
 import { leerCuerpo } from "../../../shared/validation/campos";
 import { clienteActual, requireCliente } from "../auth/guard";
 
 export const clienteSolicitudesRouter = Router();
+
 const protegido = [requireCliente];
+
+// ─────────────────────────────────────────────
+// CATÁLOGO
+// ─────────────────────────────────────────────
 
 clienteSolicitudesRouter.get("/catalogo", ...protegido, async (_req, res) => {
   res.json(await catalogo());
 });
+
+// ─────────────────────────────────────────────
+// COTIZACIÓN
+// IMPORTANTE: ESTA RUTA SE CONSERVA EN JSON.
+// ─────────────────────────────────────────────
+
+clienteSolicitudesRouter.post(
+  "/cotizaciones",
+  ...protegido,
+  async (req, res) => {
+    res.json({
+      cotizacion: await cotizar(clienteActual(res).id, leerCuerpo(req.body)),
+    });
+  },
+);
+
+// ─────────────────────────────────────────────
+// TRABAJADORES DISPONIBLES
+// ─────────────────────────────────────────────
+
+clienteSolicitudesRouter.get(
+  "/trabajadores",
+  ...protegido,
+  async (req, res) => {
+    const crudo = req.query.fecha;
+
+    let fecha: Date | undefined;
+
+    if (typeof crudo === "string" && crudo !== "") {
+      fecha = new Date(crudo);
+
+      if (Number.isNaN(fecha.getTime())) {
+        throw new AppError(
+          400,
+          "El filtro fecha no es válido",
+          "FILTRO_INVALIDO",
+        );
+      }
+    }
+
+    res.json({
+      trabajadores: await trabajadoresParaSeleccion(
+        enteroDeQuery(req, "servicioId"),
+        fecha,
+      ),
+    });
+  },
+);
+
+// ─────────────────────────────────────────────
+// CREAR SOLICITUD
+// JSON SIN FOTOS O MULTIPART CON FOTOS.
+// ─────────────────────────────────────────────
 
 clienteSolicitudesRouter.post(
   "/solicitudes",
@@ -52,42 +112,9 @@ clienteSolicitudesRouter.post(
   },
 );
 
-clienteSolicitudesRouter.get(
-  "/trabajadores",
-  ...protegido,
-  async (req, res) => {
-    const crudo = req.query.fecha;
-    let fecha: Date | undefined;
-    if (typeof crudo === "string" && crudo !== "") {
-      fecha = new Date(crudo);
-      if (Number.isNaN(fecha.getTime()))
-        throw new AppError(
-          400,
-          "El filtro fecha no es válido",
-          "FILTRO_INVALIDO",
-        );
-    }
-    res.json({
-      trabajadores: await trabajadoresParaSeleccion(
-        enteroDeQuery(req, "servicioId"),
-        fecha,
-      ),
-    });
-  },
-);
-
-clienteSolicitudesRouter.post(
-  "/solicitudes",
-  ...protegido,
-  async (req, res) => {
-    res.status(201).json({
-      solicitud: await crearSolicitud(
-        clienteActual(res).id,
-        leerCuerpo(req.body),
-      ),
-    });
-  },
-);
+// ─────────────────────────────────────────────
+// LISTAR SOLICITUDES
+// ─────────────────────────────────────────────
 
 clienteSolicitudesRouter.get(
   "/solicitudes",
@@ -99,6 +126,10 @@ clienteSolicitudesRouter.get(
   },
 );
 
+// ─────────────────────────────────────────────
+// DETALLE
+// ─────────────────────────────────────────────
+
 clienteSolicitudesRouter.get(
   "/solicitudes/:id",
   ...protegido,
@@ -109,6 +140,10 @@ clienteSolicitudesRouter.get(
   },
 );
 
+// ─────────────────────────────────────────────
+// ENVIAR A BOLSA
+// ─────────────────────────────────────────────
+
 clienteSolicitudesRouter.post(
   "/solicitudes/:id/bolsa",
   ...protegido,
@@ -118,6 +153,10 @@ clienteSolicitudesRouter.post(
     });
   },
 );
+
+// ─────────────────────────────────────────────
+// INVITAR OTRO TRABAJADOR
+// ─────────────────────────────────────────────
 
 clienteSolicitudesRouter.post(
   "/solicitudes/:id/invitaciones",
@@ -133,6 +172,10 @@ clienteSolicitudesRouter.post(
   },
 );
 
+// ─────────────────────────────────────────────
+// CANCELAR
+// ─────────────────────────────────────────────
+
 clienteSolicitudesRouter.post(
   "/solicitudes/:id/cancelar",
   ...protegido,
@@ -147,6 +190,10 @@ clienteSolicitudesRouter.post(
   },
 );
 
+// ─────────────────────────────────────────────
+// CONFIRMAR
+// ─────────────────────────────────────────────
+
 clienteSolicitudesRouter.post(
   "/solicitudes/:id/confirmar",
   ...protegido,
@@ -160,13 +207,20 @@ clienteSolicitudesRouter.post(
   },
 );
 
+// ─────────────────────────────────────────────
+// FOTOGRAFÍAS DE FINALIZACIÓN
+// ─────────────────────────────────────────────
+
 clienteSolicitudesRouter.get(
   "/solicitudes/:id/evidencias/:evidenciaId",
   ...protegido,
   async (req, res) => {
     res.json(
       await urlFotoTerminado(
-        { rol: "CLIENTE", id: clienteActual(res).id },
+        {
+          rol: "CLIENTE",
+          id: clienteActual(res).id,
+        },
         idDeRuta(req),
         idDeRuta(req, "evidenciaId"),
       ),
