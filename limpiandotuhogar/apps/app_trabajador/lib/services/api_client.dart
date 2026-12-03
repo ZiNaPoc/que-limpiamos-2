@@ -47,32 +47,95 @@ class ApiClient {
       _request('PUT', path, body: body);
 
 //SUBE UNA FOTO COMO MULTIPART
+
   static Future<dynamic> subirFoto(String path, String archivo) async {
     try {
-      final req = http.MultipartRequest('POST', Uri.parse('$baseUrl$path'));
-      if (token != null) req.headers['Authorization'] = 'Bearer $token';
       final ext = archivo.split('.').last.toLowerCase();
-      final subtipo = ext == 'png' || ext == 'webp' ? ext : 'jpeg';
-      req.files.add(await http.MultipartFile.fromPath('fotos', archivo,
-          contentType: MediaType('image', subtipo)));
-      final res = await http.Response.fromStream(
-          await req.send().timeout(const Duration(seconds: 60)));
-      _log('[api] ← ${res.statusCode} POST $path');
-      final data = res.body.isEmpty ? null : jsonDecode(res.body);
-      if (res.statusCode >= 200 && res.statusCode < 300) return data;
-      if (res.statusCode == 401 && token != null) onSesionVencida?.call();
-      throw ApiException(
-        (data is Map ? data['mensaje'] ?? data['error'] : null)?.toString() ??
-            'Error del servidor (${res.statusCode}).',
-        statusCode: res.statusCode,
-        codigo: data is Map ? data['codigo']?.toString() : null,
+
+      final subtipo = switch (ext) {
+        'jpg' || 'jpeg' => 'jpeg',
+        'png' => 'png',
+        'webp' => 'webp',
+        _ => null,
+      };
+
+      if (subtipo == null) {
+        throw ApiException(
+          'Formato de imagen no compatible: .$ext',
+        );
+      }
+
+      final uri = Uri.parse('$baseUrl$path');
+
+      final req = http.MultipartRequest('POST', uri);
+
+      req.headers['Accept'] = 'application/json';
+
+      if (token != null && token!.isNotEmpty) {
+        req.headers['Authorization'] = 'Bearer $token';
+      }
+
+      // IMPORTANTE: "fotos" debe coincidir con el middleware del backend.
+      req.files.add(
+        await http.MultipartFile.fromPath(
+          'fotos',
+          archivo,
+          contentType: MediaType('image', subtipo),
+        ),
       );
+
+      _log('[api] → POST $uri');
+      _log('[api] Archivo: $archivo');
+
+      final streamed = await req.send().timeout(
+            const Duration(seconds: 60),
+          );
+
+      final res = await http.Response.fromStream(streamed).timeout(
+        const Duration(seconds: 60),
+      );
+
+      // AHORA TAMBIÉN MOSTRAMOS EL CUERPO DEL ERROR.
+      _log(
+        '[api] ← ${res.statusCode} POST $path '
+        '${_short(_sinToken(res.body))}',
+      );
+
+      dynamic data;
+
+      if (res.body.trim().isNotEmpty) {
+        try {
+          data = jsonDecode(res.body);
+        } on FormatException {
+          data = null;
+        }
+      }
+
+      if (res.statusCode >= 200 && res.statusCode < 300) {
+        return data;
+      }
+
+      if (res.statusCode == 401 && token != null) {
+        onSesionVencida?.call();
+      }
+
+      final message = data is Map
+          ? (data['mensaje'] ?? data['error'] ?? data['message'])?.toString()
+          : null;
+
+      final codigo = data is Map ? data['codigo']?.toString() : null;
+
+      throw ApiException(
+        message ?? 'Error del servidor (${res.statusCode}).',
+        statusCode: res.statusCode,
+        codigo: codigo,
+      );
+    } on ApiException {
+      rethrow;
     } on TimeoutException {
       throw ApiException('El servidor tardó demasiado en responder.');
     } on http.ClientException {
       throw ApiException('No se pudo conectar con el servidor.');
-    } on FormatException {
-      throw ApiException('Respuesta inválida del servidor.');
     }
   }
 

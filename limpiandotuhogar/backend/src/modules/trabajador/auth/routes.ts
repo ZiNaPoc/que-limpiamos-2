@@ -1,4 +1,3 @@
-
 import { Router } from "express";
 
 import { recibirFotos } from "../../../shared/http/multipart";
@@ -26,17 +25,20 @@ trabajadorAuthRouter.post("/registro", registro);
 // Inicio de sesión.
 trabajadorAuthRouter.post("/login", login);
 
-// Catálogo de especialidades disponibles para el registro.
+// Catálogo de especialidades.
 trabajadorAuthRouter.get("/especialidades", listarEspecialidades);
 
-// Obtener perfil del trabajador autenticado.
+// Obtener perfil.
 trabajadorAuthRouter.get("/me", requireTrabajador, yo);
 
 // Subir o reemplazar fotografía de perfil.
 trabajadorAuthRouter.post(
   "/foto",
   requireTrabajador,
-  recibirFotos,
+  recibirFotos({
+    cantidad: 1,
+    bytesPorArchivo: 8 * 1024 * 1024,
+  }),
   subirFoto,
 );
 
@@ -50,14 +52,14 @@ trabajadorAuthRouter.post(
   cambiarPassword,
 );
 
-// Consultar especialidades y horarios guardados.
+// Consultar preferencias.
 trabajadorAuthRouter.get(
   "/preferencias",
   requireTrabajador,
   obtenerPreferencias,
 );
 
-// Guardar o actualizar especialidades y horarios.
+// Guardar preferencias.
 trabajadorAuthRouter.put(
   "/preferencias",
   requireTrabajador,
