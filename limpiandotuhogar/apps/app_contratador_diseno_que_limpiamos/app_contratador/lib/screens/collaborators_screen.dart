@@ -19,6 +19,7 @@ class Collaborator {
   const Collaborator({
     this.id,
     required this.nombre,
+    this.fotoUrl,
     this.inicio,
     this.fin,
     this.dias,
@@ -30,6 +31,7 @@ class Collaborator {
   factory Collaborator.desdeApi(TrabajadorSeleccionable t) => Collaborator(
         id: t.id,
         nombre: t.nombre,
+        fotoUrl: t.fotoCompleta,
         especialidades: t.especialidades,
         promedio: t.reputacion.promedio,
         cantidadResenas: t.reputacion.cantidad,
@@ -37,6 +39,7 @@ class Collaborator {
 
   final int? id;
   final String nombre;
+  final String? fotoUrl;
   final int? inicio;
   final int? fin;
   final String? dias;
@@ -219,6 +222,22 @@ class _CollaboratorCard extends StatelessWidget {
   final Collaborator collaborator;
   final VoidCallback onTap;
 
+//FOTO DE PERFIL, SI NO HAY O FALLA SE MUESTRAN LAS INICIALES
+  Widget _avatar(Collaborator c) {
+    final iniciales = BlobAvatar(seed: c.seed, initials: c.iniciales, size: 60);
+    final url = c.fotoUrl;
+    if (url == null) return iniciales;
+    return ClipOval(
+      child: Image.network(
+        url,
+        width: 60,
+        height: 60,
+        fit: BoxFit.cover,
+        errorBuilder: (context, error, stack) => iniciales,
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final c = collaborator;
@@ -227,7 +246,7 @@ class _CollaboratorCard extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(14, 14, 8, 14),
       child: Row(
         children: [
-          BlobAvatar(seed: c.seed, initials: c.iniciales, size: 60),
+          _avatar(c),
           const SizedBox(width: 14),
           Expanded(
             child: Column(

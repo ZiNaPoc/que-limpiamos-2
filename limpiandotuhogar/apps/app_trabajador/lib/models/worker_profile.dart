@@ -106,6 +106,7 @@ class WorkerProfile {
     required this.memberSince,
     required this.schedule,
     this.photoPath,
+    this.photoUrl,
     this.ineFrontPath,
     this.ineBackPath,
     this.preferences = const WorkerPreferences(),
@@ -123,6 +124,9 @@ class WorkerProfile {
   final DateTime memberSince;
   final List<DaySchedule> schedule;
   final String? photoPath;
+
+  /// Foto guardada en el servidor.
+  final String? photoUrl;
   final String? ineFrontPath;
   final String? ineBackPath;
   final WorkerPreferences preferences;
@@ -147,6 +151,7 @@ class WorkerProfile {
     IneStatus? ineStatus,
     List<DaySchedule>? schedule,
     String? photoPath,
+    String? photoUrl,
     String? ineFrontPath,
     String? ineBackPath,
     WorkerPreferences? preferences,
@@ -162,6 +167,7 @@ class WorkerProfile {
         memberSince: memberSince,
         schedule: schedule ?? this.schedule,
         photoPath: photoPath ?? this.photoPath,
+        photoUrl: photoUrl ?? this.photoUrl,
         ineFrontPath: ineFrontPath ?? this.ineFrontPath,
         ineBackPath: ineBackPath ?? this.ineBackPath,
         preferences: preferences ?? this.preferences,
@@ -178,6 +184,7 @@ class WorkerProfile {
         'memberSince': memberSince.toIso8601String(),
         'schedule': schedule.map((d) => d.toJson()).toList(),
         'photoPath': photoPath,
+        'photoUrl': photoUrl,
         'ineFrontPath': ineFrontPath,
         'ineBackPath': ineBackPath,
         'preferences': preferences.toJson(),
@@ -196,6 +203,7 @@ class WorkerProfile {
             .map((d) => DaySchedule.fromJson(d as Map<String, dynamic>))
             .toList(),
         photoPath: j['photoPath'] as String?,
+        photoUrl: j['photoUrl'] as String?,
         ineFrontPath: j['ineFrontPath'] as String?,
         ineBackPath: j['ineBackPath'] as String?,
         preferences: j['preferences'] == null

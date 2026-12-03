@@ -6,20 +6,6 @@ import path from "node:path";
 
 import { env } from "./env";
 
-/**
- * Configuración del almacenamiento de archivos (D5, versión gratuita para desarrollo).
- *
- * ALMACENAMIENTO_DRIVER       "local" (única opción por ahora; "s3" queda preparado en la interfaz)
- * ALMACENAMIENTO_LOCAL_DIR    carpeta PRIVADA fuera del repositorio y de cualquier carpeta pública.
- *                             Por defecto: <home>/.quelimpiamos/almacenamiento
- * ALMACENAMIENTO_FIRMA_SECRETO secreto (32+ caracteres) para firmar las URLs temporales. Si falta,
- *                             se genera uno al arrancar (las URLs dejan de valer al reiniciar).
- * ALMACENAMIENTO_MAX_MB       tamaño máximo por archivo (por defecto 5).
- *
- * ⚠ En Render el disco del servicio NO es persistente: se borra en cada deploy o reinicio.
- *   El driver local sirve para desarrollo y demostraciones, NO para producción.
- */
-
 function entero(nombre: string, porDefecto: number, minimo: number, maximo: number): number {
   const crudo = process.env[nombre]?.trim();
   if (!crudo) return porDefecto;

@@ -69,6 +69,7 @@ class TrabajadorSeleccionable {
   TrabajadorSeleccionable.fromJson(Map<String, dynamic> j)
       : id = j['id'] as int,
         nombre = j['nombre'] as String,
+        fotoUrl = j['fotoUrl'] as String?,
         especialidades = [
           for (final e in j['especialidades'] as List) e as String
         ],
@@ -77,8 +78,16 @@ class TrabajadorSeleccionable {
 
   final int id;
   final String nombre;
+  final String? fotoUrl;
   final List<String> especialidades;
   final Reputacion reputacion;
+
+//URL COMPLETA DE LA FOTO, NULL SI NO TIENE
+  String? get fotoCompleta {
+    final f = fotoUrl;
+    if (f == null || f.trim().isEmpty) return null;
+    return f.startsWith('http') ? f : '${ApiClient.baseUrl}$f';
+  }
 }
 
 //RUTAS DEL HISTORIAL TRABAJADORES Y NO RECUERDO QUE MAS
@@ -134,7 +143,6 @@ String etiquetaDeEstado(String estado) => switch (estado) {
       //EN CASO DE SER NO ESPECIFICADO
       _ => estado,
     };
-
 
 const Map<String, String> kTiposDeReporte = {
   'NO_SE_PUDO_COMPLETAR': 'No se pudo completar',

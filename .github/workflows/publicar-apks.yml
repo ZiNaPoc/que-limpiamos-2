@@ -1,0 +1,61 @@
+name: Actualizar APKs
+
+on:
+  push:
+    branches:
+      - deploy/quelimpiamos-demo
+    paths:
+      - "limpiandotuhogar/apps/app_contratador_diseno_que_limpiamos/app_contratador/**"
+      - "limpiandotuhogar/apps/app_trabajador/**"
+      - ".github/workflows/publicar-apks.yml"
+
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  publicar:
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Compilar contratador
+        working-directory: limpiandotuhogar/apps/app_contratador_diseno_que_limpiamos/app_contratador
+        run: |
+          flutter pub get
+          flutter build apk --release
+          mkdir -p "$GITHUB_WORKSPACE/dist"
+          cp build/app/outputs/flutter-apk/app-release.apk "$GITHUB_WORKSPACE/dist/app-contratador.apk"
+
+      - name: Compilar trabajador
+        working-directory: limpiandotuhogar/apps/app_trabajador
+        run: |
+          flutter pub get
+          flutter build apk --release
+          cp build/app/outputs/flutter-apk/app-release.apk "$GITHUB_WORKSPACE/dist/app-trabajador.apk"
+
+      - name: Actualizar Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: latest
+          name: Última versión
+          body: |
+            Aplicaciones móviles actualizadas automáticamente.
+            Rama: deploy/quelimpiamos-demo
+          files: |
+            dist/app-contratador.apk
+            dist/app-trabajador.apk
+          overwrite_files: true
+          make_latest: true

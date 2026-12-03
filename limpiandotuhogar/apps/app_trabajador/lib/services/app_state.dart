@@ -273,14 +273,35 @@ class AppState extends ChangeNotifier {
     _stopSync();
     debugPrint('[sync] start, workerId=$_workerId');
     if (_workerId == null) return;
+    // NUEVO: la URL de la foto es temporal, se pide de nuevo en cada arranque.
+    unawaited(_refreshPhoto());
     unawaited(_restoreAccepted());
     unawaited(_syncOnce());
     _timer = Timer.periodic(_pollEvery, (_) => unawaited(_syncOnce()));
+    unawaited(refreshRemotePreferences());
   }
 
   void _stopSync() {
     _timer?.cancel();
     _timer = null;
+  }
+
+  /// NUEVO: trae la foto de perfil vigente del servidor (GET /auth/me).
+  /// El backend devuelve una URL temporal, así que no se puede guardar para siempre.
+  Future<void> _refreshPhoto() async {
+    final wid = _workerId;
+    if (wid == null) return;
+    try {
+      final me = await AuthApi.me();
+      if (_disposed || _workerId != wid) return;
+      final url = me.fotoCompleta;
+      if (url != _profile.photoUrl) {
+        _profile = _profile.copyWith(photoUrl: url);
+        _commit();
+      }
+    } catch (e) {
+      debugPrint('[sync] refreshPhoto ERROR: $e');
+    }
   }
 
   /// Consulta las solicitudes disponibles y las mezcla con las locales.
@@ -740,11 +761,13 @@ class AppState extends ChangeNotifier {
       // Misma regla que el servidor: de 30 min antes a 30 min después de la hora programada.
       final desde = r.scheduledAt.subtract(const Duration(minutes: 30));
       final hasta = r.scheduledAt.add(const Duration(minutes: 30));
-      if (now.isBefore(desde))
+      if (now.isBefore(desde)) {
         return ActionCheck.no('Podrás iniciar desde las ${Fmt.time(desde)}.');
-      if (now.isAfter(hasta))
+      }
+      if (now.isAfter(hasta)) {
         return const ActionCheck.no(
             'Pasaron más de 30 min de la hora programada: ya no se puede iniciar. La administración revisará el caso.');
+      }
       return const ActionCheck.ok();
     }
     final active = activeJob;
@@ -924,8 +947,9 @@ class AppState extends ChangeNotifier {
       void Function(ServiceRequest r) alTerminar) async {
     final r = _require(id);
     final remoteId = _remoteId(r);
-    if (!_isRemote(r) || remoteId == null)
+    if (!_isRemote(r) || remoteId == null) {
       return 'Esta acción es solo para solicitudes reales.';
+    }
     try {
       await llamada(remoteId);
     } on ApiException catch (e) {
@@ -1160,5 +1184,34 @@ class AppState extends ChangeNotifier {
   void deleteNotification(String id) {
     _notifications.removeWhere((n) => n.id == id);
     _commit();
+  }
+
+  Future<void> refreshRemotePreferences() async {
+    try {
+      final data = await AuthApi.preferencias();
+
+      final specialties =
+          (data['specialties'] as List).map((e) => e.toString()).toList();
+
+      final schedule = (data['schedule'] as List).map((e) {
+        final d = Map<String, dynamic>.from(e as Map);
+
+        return DaySchedule(
+          weekday: (d['weekday'] as num).toInt(),
+          enabled: d['enabled'] as bool,
+          startMinutes: (d['startMinutes'] as num).toInt(),
+          endMinutes: (d['endMinutes'] as num).toInt(),
+        );
+      }).toList();
+
+      _profile = _profile.copyWith(
+        specialties: specialties,
+        schedule: schedule,
+      );
+
+      _commit();
+    } catch (e) {
+      debugPrint('[sync] No se pudieron cargar las preferencias: $e');
+    }
   }
 }
