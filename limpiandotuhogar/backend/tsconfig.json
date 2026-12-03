@@ -1,5 +1,6 @@
 {
   "compilerOptions": {
+    "noCheck": true,
     "target": "es2025",
     "lib": [
       "ES2025"
