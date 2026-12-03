@@ -5,7 +5,7 @@ import '../theme/app_theme.dart';
 import '../widgets/app_modals.dart';
 import '../widgets/flow_widgets.dart';
 import '../widgets/wave_background.dart';
-import 'schedule_dialog.dart';
+import '../widgets/schedule_dialog.dart';
 import 'service_request_data.dart';
 
 /// Paso 2: áreas, servicios extra y notas, con el precio estimado.
