@@ -412,8 +412,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     controller: _last,
                     lockable: true,
                     textCapitalization: TextCapitalization.words,
-                    validator: (v) =>
-                        Validators.notEmpty(v, field: 'El apellido'),
                   ),
                   const SizedBox(height: 12),
                   AppTextField(

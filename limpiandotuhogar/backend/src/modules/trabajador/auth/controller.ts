@@ -381,3 +381,4 @@ export const guardarPreferencias: RequestHandler = async (req, res) => {
     mensaje: "Preferencias guardadas correctamente.",
   });
 };
+

@@ -8,11 +8,21 @@ type DatosTrabajador = {
   password_hash: string;
 };
 
-type HorarioTrabajador = {
+export type HorarioTrabajador = {
   dia_semana: number;
   hora_inicio: Date;
   hora_fin: Date;
 };
+
+/** Normaliza nombres para comparar catálogo y datos recibidos desde Flutter. */
+export function normalizarNombreEspecialidad(nombre: string): string {
+  return nombre
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .trim()
+    .replace(/\s+/g, " ")
+    .toLocaleLowerCase("es-MX");
+}
 
 /** Acceso a datos de la cuenta del TRABAJADOR. */
 export const trabajadorAuthRepository = {
@@ -34,7 +44,6 @@ export const trabajadorAuthRepository = {
       data: { password_hash },
     }),
 
-  /** Catálogo de especialidades activas. */
   listarEspecialidadesActivas: () =>
     prisma.especialidades.findMany({
       where: { estado: "ACTIVO" },
@@ -42,17 +51,32 @@ export const trabajadorAuthRepository = {
       orderBy: { nombre: "asc" },
     }),
 
-  /** Buscar especialidades activas por nombre. */
-  buscarEspecialidadesActivas: (nombres: string[]) =>
-    prisma.especialidades.findMany({
-      where: {
-        nombre: { in: nombres },
-        estado: "ACTIVO",
-      },
+  /**
+   * CAMBIO:
+   * Trae el catálogo activo y compara los nombres normalizados.
+   * Así evita fallos por acentos, mayúsculas y espacios.
+   */
+  buscarEspecialidadesActivas: async (nombres: string[]) => {
+    const activas = await prisma.especialidades.findMany({
+      where: { estado: "ACTIVO" },
       select: { id: true, nombre: true },
-    }),
+    });
 
-  /** Crear trabajador y asociar sus especialidades en una transacción. */
+    const porNombre = new Map(
+      activas.map((especialidad) => [
+        normalizarNombreEspecialidad(especialidad.nombre),
+        especialidad,
+      ]),
+    );
+
+    return nombres
+      .map((nombre) => porNombre.get(normalizarNombreEspecialidad(nombre)))
+      .filter(
+        (especialidad): especialidad is (typeof activas)[number] =>
+          especialidad !== undefined,
+      );
+  },
+
   crearConEspecialidades: (datos: DatosTrabajador, especialidadIds: number[]) =>
     prisma.$transaction(async (tx) => {
       const trabajador = await tx.trabajadores.create({
@@ -71,7 +95,6 @@ export const trabajadorAuthRepository = {
       return trabajador;
     }),
 
-  /** Recuperar especialidades y horario del trabajador. */
   obtenerPreferencias: (trabajadorId: number) =>
     prisma.trabajadores.findUnique({
       where: { id: trabajadorId },
@@ -94,7 +117,43 @@ export const trabajadorAuthRepository = {
       },
     }),
 
-  /** Reemplazar ambas preferencias en una sola transacción. */
+  /** Guardar solo especialidades, sin depender del horario. */
+  guardarEspecialidades: (trabajadorId: number, especialidadIds: number[]) =>
+    prisma.$transaction(async (tx) => {
+      await tx.trabajador_especialidades.deleteMany({
+        where: { trabajador_id: trabajadorId },
+      });
+
+      if (especialidadIds.length > 0) {
+        await tx.trabajador_especialidades.createMany({
+          data: especialidadIds.map((especialidad_id) => ({
+            trabajador_id: trabajadorId,
+            especialidad_id,
+          })),
+        });
+      }
+    }),
+
+  /** Guardar solo horario, sin validar ni modificar especialidades. */
+  guardarHorarios: (trabajadorId: number, horarios: HorarioTrabajador[]) =>
+    prisma.$transaction(async (tx) => {
+      await tx.trabajador_horarios.deleteMany({
+        where: { trabajador_id: trabajadorId },
+      });
+
+      if (horarios.length > 0) {
+        await tx.trabajador_horarios.createMany({
+          data: horarios.map((h) => ({
+            trabajador_id: trabajadorId,
+            dia_semana: h.dia_semana,
+            hora_inicio: h.hora_inicio,
+            hora_fin: h.hora_fin,
+          })),
+        });
+      }
+    }),
+
+  /** Guardado combinado, conservado para compatibilidad. */
   guardarPreferencias: (
     trabajadorId: number,
     especialidadIds: number[],
