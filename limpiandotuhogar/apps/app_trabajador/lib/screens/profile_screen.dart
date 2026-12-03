@@ -1,9 +1,12 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../data/mock_data.dart';
 import '../models/worker_profile.dart';
 import '../navigation/app_routes.dart';
+import '../services/api_client.dart'; // NUEVO: AuthApi + ApiException
 import '../services/app_scope.dart';
 import '../services/app_state.dart';
 import '../services/formatters.dart';
@@ -43,6 +46,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
   Set<String> _specialties = {};
   bool _editingSpecialties = false;
   bool _saving = false;
+
+  /// NUEVO: true mientras la foto se sube al servidor.
+  bool _uploadingPhoto = false;
   WorkerProfile? _loaded;
 
   /// Se incrementa al restablecer para reconstruir los campos bloqueados.
@@ -62,7 +68,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
     final profile = AppScope.of(context).profile;
     // Sincroniza si el perfil cambió fuera de esta pantalla (p. ej. al
     // restablecer la demostración o iniciar sesión con otra cuenta).
-    if (_loaded == null || _loaded!.email != profile.email ||
+    if (_loaded == null ||
+        _loaded!.email != profile.email ||
         _loaded!.memberSince != profile.memberSince) {
       _load(profile);
     }
@@ -133,11 +140,82 @@ class _ProfileScreenState extends State<ProfileScreen> {
     showToast(context, 'Cambios guardados en este dispositivo.');
   }
 
+  /// CAMBIADO: ahora la foto SÍ se sube al backend (POST /api/trabajador/auth/foto).
+  /// Solo se confirma "actualizada" si el servidor respondió bien.
   Future<void> _changePhoto(AppState state) async {
+    if (_uploadingPhoto) return;
     final path = await PhotoPicker.pick(context, title: 'Foto de perfil');
     if (path == null || !mounted) return;
-    state.updateProfile(state.profile.copyWith(photoPath: path));
-    showToast(context, 'Foto de perfil actualizada.');
+
+    setState(() => _uploadingPhoto = true);
+    try {
+      final user = await AuthApi.subirFoto(path);
+      if (!mounted) return;
+      state.updateProfile(state.profile.copyWith(
+        photoPath: path,
+        photoUrl: user.fotoCompleta,
+      ));
+      Haptics.success(context);
+      showToast(context, 'Foto de perfil actualizada.');
+    } on ApiException catch (e) {
+      if (mounted) showToast(context, e.message, error: true);
+    } catch (_) {
+      if (mounted) {
+        showToast(context, 'No se pudo subir la foto.', error: true);
+      }
+    } finally {
+      if (mounted) setState(() => _uploadingPhoto = false);
+    }
+  }
+
+  /// NUEVO: avatar. Prioridad: archivo local → URL del servidor → iniciales.
+  Widget _avatar(WorkerProfile p, String initials) {
+    const size = 124.0;
+    final fallback = AvatarCircle(
+      size: size,
+      initials: initials,
+      background: AppColors.steel,
+    );
+
+    final local = p.photoPath;
+    final remote = p.photoUrl;
+    Widget child;
+
+    if (local != null && local.isNotEmpty && File(local).existsSync()) {
+      child = ClipOval(
+        child: Image.file(
+          File(local),
+          width: size,
+          height: size,
+          fit: BoxFit.cover,
+          errorBuilder: (_, __, ___) => fallback,
+        ),
+      );
+    } else if (remote != null && remote.isNotEmpty) {
+      child = ClipOval(
+        child: Image.network(
+          remote,
+          width: size,
+          height: size,
+          fit: BoxFit.cover,
+          errorBuilder: (_, error, ___) {
+            debugPrint('[foto] no se pudo cargar $remote : $error');
+            return fallback;
+          },
+        ),
+      );
+    } else {
+      child = fallback;
+    }
+
+    if (!_uploadingPhoto) return child;
+    return Stack(
+      alignment: Alignment.center,
+      children: [
+        Opacity(opacity: 0.5, child: child),
+        const CircularProgressIndicator(strokeWidth: 3),
+      ],
+    );
   }
 
   Future<void> _logout(AppState state) async {
@@ -265,12 +343,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       padding: const EdgeInsets.all(4),
                       decoration: const BoxDecoration(
                           color: Colors.white, shape: BoxShape.circle),
-                      child: AvatarCircle(
-                        size: 124,
-                        photoPath: p.photoPath,
-                        initials:
-                            '${p.firstName.isEmpty ? '' : p.firstName[0]}${p.lastName.isEmpty ? '' : p.lastName[0]}',
-                        background: AppColors.steel,
+                      // CAMBIADO: antes era AvatarCircle(photoPath: ...)
+                      child: _avatar(
+                        p,
+                        '${p.firstName.isEmpty ? '' : p.firstName[0]}${p.lastName.isEmpty ? '' : p.lastName[0]}',
                       ),
                     ),
                     Positioned(
@@ -318,7 +394,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     controller: _last,
                     lockable: true,
                     textCapitalization: TextCapitalization.words,
-                    validator: (v) => Validators.notEmpty(v, field: 'El apellido'),
+                    validator: (v) =>
+                        Validators.notEmpty(v, field: 'El apellido'),
                   ),
                   const SizedBox(height: 12),
                   AppTextField(
@@ -355,14 +432,16 @@ class _ProfileScreenState extends State<ProfileScreen> {
               child: Row(
                 children: [
                   Expanded(
-                    child: Text(state.scheduleSummary, style: AppText.bodyStrong),
+                    child:
+                        Text(state.scheduleSummary, style: AppText.bodyStrong),
                   ),
                   Pill(
                     label: state.isOnline ? 'Activa' : 'Inactiva',
                     background:
                         state.isOnline ? AppColors.mint : AppColors.cloud,
-                    foreground:
-                        state.isOnline ? AppColors.successFg : AppColors.inkSoft,
+                    foreground: state.isOnline
+                        ? AppColors.successFg
+                        : AppColors.inkSoft,
                     dense: true,
                   ),
                   const SizedBox(width: 4),
@@ -442,7 +521,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                       _specialties.remove(s);
                                     }
                                   })
-                              : (_) => setState(() => _editingSpecialties = true),
+                              : (_) =>
+                                  setState(() => _editingSpecialties = true),
                         );
                       }).toList(),
                     ),
@@ -466,17 +546,21 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       const SizedBox(width: 12),
                       Expanded(
                         child: Text('INE',
-                            style: AppText.subtitle.copyWith(color: Colors.white)),
+                            style:
+                                AppText.subtitle.copyWith(color: Colors.white)),
                       ),
                       Pill(
                         label: p.ineStatus.label,
-                        background: verified ? AppColors.mint : AppColors.warningBg,
-                        foreground:
-                            verified ? AppColors.successFg : AppColors.warningFg,
+                        background:
+                            verified ? AppColors.mint : AppColors.warningBg,
+                        foreground: verified
+                            ? AppColors.successFg
+                            : AppColors.warningFg,
                         dense: true,
                       ),
                       const SizedBox(width: 4),
-                      const Icon(Icons.chevron_right_rounded, color: Colors.white),
+                      const Icon(Icons.chevron_right_rounded,
+                          color: Colors.white),
                     ],
                   ),
                 ),
@@ -577,8 +661,8 @@ class _SettingsTile extends StatelessWidget {
             Container(
               width: 40,
               height: 40,
-              decoration:
-                  const BoxDecoration(color: AppColors.ice, shape: BoxShape.circle),
+              decoration: const BoxDecoration(
+                  color: AppColors.ice, shape: BoxShape.circle),
               child: Icon(icon, color: AppColors.primaryStrong, size: 20),
             ),
             const SizedBox(width: 12),

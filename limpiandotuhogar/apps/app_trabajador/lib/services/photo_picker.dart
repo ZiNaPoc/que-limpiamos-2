@@ -6,13 +6,18 @@ import '../theme/app_theme.dart';
 import '../widgets/app_modals.dart';
 
 /// Selección de fotos desde la cámara o la galería del dispositivo.
-/// Las imágenes se usan solo localmente (no se suben a ningún servidor).
+///
+/// Este picker SOLO elige la imagen y devuelve su ruta local; no sube nada.
+/// La subida la hace quien lo llama. Por ejemplo, la foto de perfil se sube
+/// con `AuthApi.subirFoto(path)` (POST /api/trabajador/auth/foto). La INE y
+/// las fotos del chat siguen siendo solo locales.
 class PhotoPicker {
   PhotoPicker._();
 
   static final ImagePicker _picker = ImagePicker();
 
-  static Future<String?> pick(BuildContext context, {required String title}) async {
+  static Future<String?> pick(BuildContext context,
+      {required String title}) async {
     final source = await showAppSheet<ImageSource>(
       context,
       title: title,
@@ -52,7 +57,8 @@ class PhotoPicker {
 }
 
 class _SourceTile extends StatelessWidget {
-  const _SourceTile({required this.icon, required this.label, required this.onTap});
+  const _SourceTile(
+      {required this.icon, required this.label, required this.onTap});
 
   final IconData icon;
   final String label;
@@ -79,7 +85,8 @@ class _SourceTile extends StatelessWidget {
               ),
               const SizedBox(width: 14),
               Expanded(child: Text(label, style: AppText.subtitle)),
-              const Icon(Icons.chevron_right_rounded, color: AppColors.inkMuted),
+              const Icon(Icons.chevron_right_rounded,
+                  color: AppColors.inkMuted),
             ],
           ),
         ),
